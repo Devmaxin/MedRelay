@@ -77,7 +77,7 @@ check("absent bool decodes false", readBool({ T: { "@type": "/gno.PrimitiveType"
 
 console.log("guards");
 try {
-  decodeOrganization(gnoStruct("gno.land/r/dev/medrelay.Organization", [gnoString("only-one-field")]));
+  decodeOrganization(gnoStruct("gno.land/r/g1j5xqmjd8vhpdylmqgwdds22us9r9efr8wn22cp/medrelay.Organization", [gnoString("only-one-field")]));
   check("truncated struct is rejected", false, "no error thrown");
 } catch (error) {
   check("truncated struct is rejected", error instanceof GnoDecodeError, String(error));
@@ -108,10 +108,10 @@ function stubFetch(routes: Record<string, unknown[]>): typeof fetch {
 
 const reader = createMedRelayReader({
   rpcUrl: "http://stub.invalid",
-  realmPath: "gno.land/r/dev/medrelay",
+  realmPath: "gno.land/r/g1j5xqmjd8vhpdylmqgwdds22us9r9efr8wn22cp/medrelay",
   fetchImpl: stubFetch({
     "GetBatchVerification(": [fixtures.batchVerification, gnoBool(true)],
-    "ListRecallsByBatch(": [gnoSlice("gno.land/r/dev/medrelay.Recall", [fixtures.recall])],
+    "ListRecallsByBatch(": [gnoSlice("gno.land/r/g1j5xqmjd8vhpdylmqgwdds22us9r9efr8wn22cp/medrelay.Recall", [fixtures.recall])],
     "ActiveRecallForBatch(": [fixtures.recall, gnoBool(true)],
     "GetBatch(": [fixtures.batch, gnoBool(false)],
     "GetProduct(": [fixtures.product, gnoBool(true)],
@@ -144,7 +144,7 @@ async function adapterChecks(): Promise<void> {
   console.log("batch registration message");
   const message = buildRegisterBatchMessage({
     caller: "g1pv2jjdlz9cast4u9d4e55j0c6ekyzelaa32nyt",
-    realmPath: "gno.land/r/dev/medrelay",
+    realmPath: "gno.land/r/g1j5xqmjd8vhpdylmqgwdds22us9r9efr8wn22cp/medrelay",
     batchId: "batch-amx-001",
     productId: "prod-amx",
     lotNumber: "LOT-A1",
@@ -172,7 +172,7 @@ async function adapterChecks(): Promise<void> {
     try {
       buildRegisterBatchMessage({
         caller: "g1pv2jjdlz9cast4u9d4e55j0c6ekyzelaa32nyt",
-        realmPath: "gno.land/r/dev/medrelay",
+        realmPath: "gno.land/r/g1j5xqmjd8vhpdylmqgwdds22us9r9efr8wn22cp/medrelay",
         batchId: "batch-amx-001",
         productId: "prod-amx",
         lotNumber: "LOT-A1",

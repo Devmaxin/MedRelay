@@ -11,7 +11,7 @@
 import { createMedRelayReader, type ReadResult } from "../src/lib/gno/adapter";
 
 const rpcUrl = process.env.GNO_RPC_URL ?? "http://127.0.0.1:26657";
-const realmPath = process.env.GNO_REALM_PATH ?? "gno.land/r/dev/medrelay";
+const realmPath = process.env.GNO_REALM_PATH ?? "gno.land/r/g1j5xqmjd8vhpdylmqgwdds22us9r9efr8wn22cp/medrelay";
 
 const reader = createMedRelayReader({ rpcUrl, realmPath, timeoutMs: 20_000 });
 

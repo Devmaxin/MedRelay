@@ -11,7 +11,7 @@ export interface GnoConfig {
   rpcUrl: string;
   /** Chain ID the app expects the wallet and node to be on. */
   chainId: string;
-  /** Realm package path, e.g. `gno.land/r/dev/medrelay`. */
+  /** Realm package path, e.g. `gno.land/r/g1j5xqmjd8vhpdylmqgwdds22us9r9efr8wn22cp/medrelay`. */
   realmPath: string;
   /** Browser path prefix of the realm on gnoweb, e.g. `/r/dev/medrelay`. */
   realmWebPrefix: string;
@@ -19,7 +19,7 @@ export interface GnoConfig {
 
 const DEFAULT_RPC_URL = "https://rpc.onyx.testnets.gno.land:443";
 const DEFAULT_CHAIN_ID = "onyx-1";
-const DEFAULT_REALM_PATH = "gno.land/r/dev/medrelay";
+const DEFAULT_REALM_PATH = "gno.land/r/g1j5xqmjd8vhpdylmqgwdds22us9r9efr8wn22cp/medrelay";
 
 const REALM_PATH_PATTERN = /^gno\.land\/[rp]\/[\w.-]+(\/[\w.-]+)*$/;
 

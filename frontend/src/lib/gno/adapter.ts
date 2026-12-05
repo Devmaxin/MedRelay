@@ -42,7 +42,7 @@ export interface MedRelayReader {
 
 export interface MedRelayReaderOptions {
   rpcUrl: string;
-  /** Realm package path, e.g. `gno.land/r/dev/medrelay`. */
+  /** Realm package path, e.g. `gno.land/r/g1j5xqmjd8vhpdylmqgwdds22us9r9efr8wn22cp/medrelay`. */
   realmPath: string;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;

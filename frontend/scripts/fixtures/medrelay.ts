@@ -18,7 +18,7 @@ import {
   gnoTime,
 } from "./wire";
 
-const MODULE = "gno.land/r/dev/medrelay";
+const MODULE = "gno.land/r/g1j5xqmjd8vhpdylmqgwdds22us9r9efr8wn22cp/medrelay";
 
 export const organization = gnoStruct(`${MODULE}.Organization`, [
   gnoString("org-mfr"),

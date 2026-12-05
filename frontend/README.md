@@ -1,6 +1,6 @@
 # MedRelay frontend
 
-The public read surface over the MedRelay Gno realm (`gno.land/r/dev/medrelay`).
+The public read surface over the MedRelay Gno realm (`gno.land/r/g1j5xqmjd8vhpdylmqgwdds22us9r9efr8wn22cp/medrelay`).
 Two screens ship: public batch verification (`/verify`, no wallet needed) and
 batch registration (`/register`, signed by an Adena wallet). Dashboards,
 transfers, recalls and regulator views are later stages.
@@ -30,7 +30,7 @@ npm run dev                    # http://localhost:3000
 | --- | --- | --- |
 | `NEXT_PUBLIC_GNO_RPC_URL` | `https://rpc.onyx.testnets.gno.land:443` | Gno JSON-RPC endpoint |
 | `NEXT_PUBLIC_GNO_CHAIN_ID` | `onyx-1` | Chain the wallet is checked against |
-| `NEXT_PUBLIC_REALM_PATH` | `gno.land/r/dev/medrelay` | Realm package path |
+| `NEXT_PUBLIC_REALM_PATH` | `gno.land/r/g1j5xqmjd8vhpdylmqgwdds22us9r9efr8wn22cp/medrelay` | Realm package path |
 
 Every value is **public** — `NEXT_PUBLIC_*` is inlined into the browser bundle.
 No private key, mnemonic or API secret belongs in these variables or in any
@@ -80,7 +80,7 @@ is an `abci_query` with `path: "vm/qeval_json"`, whose `data` is base64 of an
 expression such as:
 
 ```
-gno.land/r/dev/medrelay.GetBatchVerification("batch-amx-001")
+gno.land/r/g1j5xqmjd8vhpdylmqgwdds22us9r9efr8wn22cp/medrelay.GetBatchVerification("batch-amx-001")
 ```
 
 Wrapped functions: `GetBatchVerification`, `GetBatch`, `GetProduct`,
