@@ -252,6 +252,16 @@ type RecallResponse struct {
 	SubmittedAt time.Time
 }
 
+// RecallOversight is the accountability record for one recall: the recall
+// itself plus every acknowledgement, response, and audit entry recorded against
+// it. It is a read projection, not stored state.
+type RecallOversight struct {
+	Recall           Recall
+	Acknowledgements []RecallAcknowledgement
+	Responses        []RecallResponse
+	Audit            []AuditRecord
+}
+
 var (
 	regulator address
 
@@ -306,6 +316,13 @@ func init() {
 	recallAcks = make(map[string][]RecallAcknowledgement)
 	recallResponses = make(map[string][]RecallResponse)
 	auditLog = make([]AuditRecord, 0)
+}
+
+// GetRegulator returns the address captured at deployment. The regulator is set
+// once in init and never changes. This read is public: the address is already
+// implied by the configured realm path and by regulator-attributed records.
+func GetRegulator() address {
+	return regulator
 }
 
 func RegisterOrganization(cur realm, id, name string, orgType OrganizationType, wallet address) {
@@ -1192,8 +1209,9 @@ func ActiveRecallForBatch(batchID string) (Recall, bool) {
 	return recall, exists
 }
 
-// ListRecallAcknowledgements is regulator-only: who has responded to a recall and
-// what they reported is accountability data, not public verification data.
+// ListRecallAcknowledgements is regulator-only. It is retained for API
+// compatibility; GetRecallOversight exposes the same acknowledgement records
+// publicly, so this read no longer protects their confidentiality.
 func ListRecallAcknowledgements(cur realm, recallID string) []RecallAcknowledgement {
 	assertRegulator(0, cur)
 	records := recallAcks[recallID]
@@ -1223,6 +1241,41 @@ func ListRecallAudit(cur realm, recallID string) []AuditRecord {
 		}
 	}
 	return listed
+}
+
+// GetRecallOversight returns the public accountability record for a recall.
+// It is non-crossing: no realm handle and no caller are required. The returned
+// slices are copies, so a caller cannot mutate realm state through them.
+func GetRecallOversight(recallID string) (RecallOversight, bool) {
+	id := strings.TrimSpace(recallID)
+	recall, exists := recalls[id]
+	if !exists {
+		return RecallOversight{}, false
+	}
+
+	acks := make([]RecallAcknowledgement, 0, len(recallAcks[recall.ID]))
+	for _, record := range recallAcks[recall.ID] {
+		acks = append(acks, record)
+	}
+
+	responses := make([]RecallResponse, 0, len(recallResponses[recall.ID]))
+	for _, record := range recallResponses[recall.ID] {
+		responses = append(responses, record)
+	}
+
+	audit := make([]AuditRecord, 0, 4)
+	for _, record := range auditLog {
+		if record.RecallID == recall.ID {
+			audit = append(audit, record)
+		}
+	}
+
+	return RecallOversight{
+		Recall:           recall,
+		Acknowledgements: acks,
+		Responses:        responses,
+		Audit:            audit,
+	}, true
 }
 
 func requireRecall(recallID string) Recall {

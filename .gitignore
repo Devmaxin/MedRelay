@@ -33,3 +33,33 @@ Thumbs.db
 npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*
+
+# Repository-root build and dependency artifacts
+/node_modules/
+/.next/
+/out/
+/dist/
+/build/
+/.turbo/
+*.tsbuildinfo
+
+# Scratch diffs and local artifacts
+/phase4a-diff.txt
+
+# Windows metadata
+Desktop.ini
+ehthumbs.db
+$RECYCLE.BIN/
+*.lnk
+
+# WSL local configuration
+.wslconfig
+
+# Editor / IDE state
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Local agent state
+.opencode/
