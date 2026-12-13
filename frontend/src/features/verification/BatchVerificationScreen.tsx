@@ -1,30 +1,30 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, Loader2, Search, SearchX, ServerCrash } from "lucide-react";
+import { Loader2, Search, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { createMedRelayReader, type ReadResult } from "@/lib/gno/adapter";
-import { getGnoConfig } from "@/lib/config/env";
-import type { BatchVerification } from "@/lib/types/medrelay";
+import { useRealm } from "@/features/shared/useRealm";
+import { LoadingPanel, Notice } from "@/features/shared/PageState";
+import { ReadFailure, NotFoundPanel } from "@/features/shared/ReadFailure";
+import { loadBatchDetails, type BatchDetails } from "@/lib/gno/derived";
 import { BatchVerificationReport } from "./BatchVerificationReport";
 
 type Phase =
   | { kind: "idle" }
   | { kind: "loading"; batchId: string }
-  | { kind: "result"; batchId: string; result: ReadResult<BatchVerification> };
+  | { kind: "result"; batchId: string; details: BatchDetails };
 
-export function BatchVerificationScreen() {
-  const config = useMemo(() => getGnoConfig(), []);
-  const reader = useMemo(
-    () => createMedRelayReader({ rpcUrl: config.rpcUrl, realmPath: config.realmPath }),
-    [config.rpcUrl, config.realmPath],
-  );
-
-  // Deep links: /verify?batch=<id>
-  const initialBatchId = useSearchParams().get("batch")?.trim() ?? "";
+export function BatchVerificationScreen({
+  initialBatchId: initialBatchIdProp,
+}: {
+  initialBatchId?: string;
+} = {}) {
+  const { reader, config } = useRealm();
+  const searchBatchId = useSearchParams().get("batch")?.trim() ?? "";
+  const initialBatchId = initialBatchIdProp?.trim() || searchBatchId;
 
   const [batchId, setBatchId] = useState(initialBatchId);
   const [phase, setPhase] = useState<Phase>(
@@ -36,8 +36,8 @@ export function BatchVerificationScreen() {
       const id = rawBatchId.trim();
       if (!id) return;
       setPhase({ kind: "loading", batchId: id });
-      const result = await reader.getBatchVerification(id);
-      setPhase({ kind: "result", batchId: id, result });
+      const details = await loadBatchDetails(reader, id);
+      setPhase({ kind: "result", batchId: id, details });
     },
     [reader],
   );
@@ -45,8 +45,8 @@ export function BatchVerificationScreen() {
   useEffect(() => {
     if (!initialBatchId) return;
     let cancelled = false;
-    void reader.getBatchVerification(initialBatchId).then((result) => {
-      if (!cancelled) setPhase({ kind: "result", batchId: initialBatchId, result });
+    void loadBatchDetails(reader, initialBatchId).then((details) => {
+      if (!cancelled) setPhase({ kind: "result", batchId: initialBatchId, details });
     });
     return () => {
       cancelled = true;
@@ -62,7 +62,7 @@ export function BatchVerificationScreen() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Verify a batch</CardTitle>
+          <CardTitle>{initialBatchId ? "Verify another batch" : "Verify a batch"}</CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit} className="flex flex-col gap-3 sm:flex-row">
@@ -84,88 +84,71 @@ export function BatchVerificationScreen() {
               Verify
             </Button>
           </form>
-          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-            Reads <code className="font-mono">{config.realmPath}.GetBatchVerification</code> from{" "}
+          <p className="mt-3 text-xs text-mr-text-muted">
+            Reads <code className="font-mono">GetBatchVerification</code> from{" "}
             <code className="font-mono">{config.chainId}</code> at{" "}
             <code className="font-mono break-all">{config.rpcUrl}</code>. No wallet needed.
           </p>
         </CardContent>
       </Card>
 
-      {phase.kind === "loading" ? (
-        <Card>
-          <CardContent className="flex items-center gap-3 text-sm text-slate-600 dark:text-slate-300">
-            <Loader2 aria-hidden className="size-4 animate-spin" />
-            Querying the ledger for {phase.batchId}…
-          </CardContent>
-        </Card>
-      ) : null}
+      {phase.kind === "loading" ? <LoadingPanel label={`Querying the ledger for ${phase.batchId}…`} /> : null}
 
-      {phase.kind === "result" ? <ResultView phase={phase} /> : null}
+      {phase.kind === "result" ? <ResultView phase={phase} onRetry={() => void verify(phase.batchId)} /> : null}
     </div>
   );
 }
 
-function ResultView({ phase }: { phase: Extract<Phase, { kind: "result" }> }) {
-  const { result, batchId } = phase;
+function ResultView({
+  phase,
+  onRetry,
+}: {
+  phase: Extract<Phase, { kind: "result" }>;
+  onRetry: () => void;
+}) {
+  const { details, batchId } = phase;
+  const verification = details.verification;
 
-  switch (result.status) {
-    case "ok":
-      return <BatchVerificationReport record={result.value} />;
-
-    case "not_found":
-      return (
-        <Card>
-          <CardContent className="flex items-start gap-3">
-            <SearchX aria-hidden className="mt-0.5 size-5 shrink-0 text-slate-400" />
-            <div>
-              <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                No batch with ID “{batchId}” exists on this chain.
-              </p>
-              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                The realm answered, and reports that no such batch is registered. Check the batch
-                ID, and that this app points at the chain the product was registered on.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      );
-
-    case "rpc_error":
-      return (
-        <Card className="border-red-200 dark:border-red-900/60">
-          <CardContent className="flex items-start gap-3">
-            <ServerCrash aria-hidden className="mt-0.5 size-5 shrink-0 text-red-500" />
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-red-700 dark:text-red-300">The node could not answer</p>
-              <p className="mt-1 break-words font-mono text-xs text-red-700/80 dark:text-red-300/80">
-                {result.message}
-              </p>
-              {result.log ? (
-                <pre className="mt-2 max-h-40 overflow-auto rounded bg-red-50 p-2 text-xs text-red-900 dark:bg-red-950/40 dark:text-red-200">
-                  {result.log}
-                </pre>
-              ) : null}
-            </div>
-          </CardContent>
-        </Card>
-      );
-
-    case "malformed":
-      return (
-        <Card className="border-amber-200 dark:border-amber-900/60">
-          <CardContent className="flex items-start gap-3">
-            <AlertCircle aria-hidden className="mt-0.5 size-5 shrink-0 text-amber-500" />
-            <div>
-              <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
-                The answer did not match the expected record
-              </p>
-              <p className="mt-1 break-words font-mono text-xs text-amber-800/80 dark:text-amber-300/80">
-                {result.message}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      );
+  if (verification.status === "not_found") {
+    return (
+      <NotFoundPanel
+        title={`No batch with ID “${batchId}” exists on this chain.`}
+        description="The realm answered and reports no such batch. Check the batch ID, and confirm this app points at the chain the product was registered on."
+        actionLabel="Try another ID"
+        onAction={onRetry}
+      />
+    );
   }
+
+  if (verification.status !== "ok") {
+    return <ReadFailure result={verification} onRetry={onRetry} />;
+  }
+
+  const batch = details.batch && details.batch.status === "ok" ? details.batch.value : null;
+  const product = details.product && details.product.status === "ok" ? details.product.value : null;
+
+  return (
+    <div className="space-y-4">
+      {!batch || details.product?.status !== "ok" ? (
+        <Notice tone="warning" title="Some supplementary reads were unavailable">
+          The public verification record is complete.{" "}
+          {!batch
+            ? "The batch registration record could not be read, so “registered at/by” is marked unavailable. "
+            : ""}
+          {details.product?.status !== "ok"
+            ? "The product record could not be read, so product code and description are omitted."
+            : ""}
+        </Notice>
+      ) : null}
+      <BatchVerificationReport record={verification.value} batch={batch} product={product} />
+      <div className="flex flex-wrap gap-3">
+        <Button variant="secondary" size="sm" onClick={onRetry}>
+          <SearchX aria-hidden className="size-4" /> Verify another batch
+        </Button>
+        <a href="/recalls" className="inline-flex h-8 items-center rounded-md border border-mr-border px-3 text-sm font-medium text-mr-text hover:bg-mr-surface-subtle">
+          Recall lookup
+        </a>
+      </div>
+    </div>
+  );
 }

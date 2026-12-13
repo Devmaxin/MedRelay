@@ -187,13 +187,19 @@ export function readTime(tv: AminoTypedValue, label: string): string | null {
 
 export function readSlice(tv: AminoTypedValue, label: string): AminoTypedValue[] {
   if (tv.V === undefined && tv.N === undefined) return [];
-  const base = tv.V?.["Base"];
+  const sliceValue = tv.V as { Base?: unknown; Length?: string; Offset?: string };
+  const base = sliceValue.Base;
   if (base === null || base === undefined) {
     // nil slice
     return [];
   }
-  const list = (base as { List?: unknown }).List;
+  const arrayValue = base as { List?: unknown };
+  const list = arrayValue.List;
   if (list === null || list === undefined) return [];
   if (!Array.isArray(list)) throw new GnoDecodeError(`${label} is not a list`);
-  return list as AminoTypedValue[];
+  // Respect the Length field: slices created with make([]T, 0, cap) have length 0
+  // but the Amino encoder may include zero-value elements in the List array.
+  // Length is at the SliceValue level (tv.V), not the ArrayValue level (Base).
+  const length = sliceValue.Length !== undefined ? parseInt(sliceValue.Length, 10) : list.length;
+  return (list as AminoTypedValue[]).slice(0, length);
 }

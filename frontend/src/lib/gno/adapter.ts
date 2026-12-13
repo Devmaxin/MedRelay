@@ -3,41 +3,78 @@
  *
  * This is the only place the frontend talks to the chain. It wraps the realm's
  * *public, non-crossing* read functions — the ones an anonymous caller can run
- * on any node:
+ * on any node.
  *
- *   GetBatchVerification, GetBatch, GetProduct, GetOrganization,
- *   GetRecall, ListRecallsByBatch, ActiveRecallForBatch
+ * The complete public read surface (18 reads):
  *
- * Deliberately not wrapped: `ListRecallAcknowledgements`, `ListRecallResponses`
- * and `ListRecallAudit`. Those are crossing functions gated by `assertRegulator`
- * in the realm; they cannot be served to an anonymous reader, and no attempt is
- * made to reach them from the public UI.
+ *   GetRegulator, GetOrganization, IsActiveOrganization, ListOrganizations,
+ *   GetProduct, GetBatch, ListProductsByManufacturer, ListBatchesByProduct,
+ *   GetBatchVerification, GetInventory, ListInventoryByOrganization,
+ *   GetTransfer, ListTransfersByOrganization, ListTransferAudit,
+ *   GetRecall, ListRecallsByBatch, ActiveRecallForBatch, GetRecallOversight
  *
  * Every call returns a discriminated `ReadResult` rather than throwing, so
  * "not found", "the node failed" and "the payload did not decode" stay distinct
  * all the way to the UI.
  */
 
-import { decodeBatch, decodeBatchVerification, decodeOrganization, decodeProduct, decodeRecall } from "./codec";
-import { GnoDecodeError, GnoMalformedResponseError, GnoRpcError } from "./errors";
+import {
+  decodeAddress,
+  decodeAuditRecord,
+  decodeBatch,
+  decodeBatchVerification,
+  decodeInventoryPosition,
+  decodeOrganization,
+  decodeProduct,
+  decodeRecall,
+  decodeRecallAcknowledgement,
+  decodeRecallOversight,
+  decodeRecallResponse,
+  decodeTransfer,
+} from "./codec";
+import { GnoDecodeError, GnoMalformedResponseError, GnoRpcError, GnoValidationError } from "./errors";
 import { queryEvalJson } from "./client";
 import { readBool, readSlice, type AminoTypedValue } from "./typedvalue";
-import type { Batch, BatchVerification, Organization, Product, Recall } from "../types/medrelay";
+import type {
+  AuditRecord,
+  Batch,
+  BatchVerification,
+  InventoryPosition,
+  Organization,
+  Product,
+  Recall,
+  RecallAcknowledgement,
+  RecallOversight,
+  RecallResponse,
+  Transfer,
+} from "../types/medrelay";
 
 export type ReadResult<T> =
   | { status: "ok"; value: T }
   | { status: "not_found" }
   | { status: "rpc_error"; message: string; log?: string }
-  | { status: "malformed"; message: string };
+  | { status: "malformed"; message: string }
+  | { status: "invalid_input"; message: string };
 
 export interface MedRelayReader {
-  getBatchVerification(batchId: string): Promise<ReadResult<BatchVerification>>;
-  getBatch(batchId: string): Promise<ReadResult<Batch>>;
-  getProduct(productId: string): Promise<ReadResult<Product>>;
+  getRegulator(): Promise<ReadResult<string>>;
   getOrganization(organizationId: string): Promise<ReadResult<Organization>>;
+  isActiveOrganization(organizationId: string): Promise<ReadResult<boolean>>;
+  listOrganizations(): Promise<ReadResult<Organization[]>>;
+  getProduct(productId: string): Promise<ReadResult<Product>>;
+  getBatch(batchId: string): Promise<ReadResult<Batch>>;
+  listProductsByManufacturer(manufacturerId: string): Promise<ReadResult<Product[]>>;
+  listBatchesByProduct(productId: string): Promise<ReadResult<Batch[]>>;
+  getBatchVerification(batchId: string): Promise<ReadResult<BatchVerification>>;
+  getInventory(orgId: string, batchId: string): Promise<ReadResult<InventoryPosition>>;
+  listInventoryByOrganization(orgId: string): Promise<ReadResult<InventoryPosition[]>>;
+  getTransfer(transferId: string): Promise<ReadResult<Transfer>>;
+  listTransfersByOrganization(orgId: string): Promise<ReadResult<Transfer[]>>;
+  listTransferAudit(transferId: string): Promise<ReadResult<AuditRecord[]>>;
   getRecall(recallId: string): Promise<ReadResult<Recall>>;
   listRecallsByBatch(batchId: string): Promise<ReadResult<Recall[]>>;
   activeRecallForBatch(batchId: string): Promise<ReadResult<Recall>>;
+  getRecallOversight(recallId: string): Promise<ReadResult<RecallOversight>>;
 }
 
 export interface MedRelayReaderOptions {
@@ -51,9 +88,9 @@ export interface MedRelayReaderOptions {
 /** Realm IDs are `validID`-checked server side: bounded, non-empty, no newlines. */
 function assertRealmId(value: string, label: string): string {
   const trimmed = value.trim();
-  if (trimmed.length === 0) throw new Error(`${label} must not be empty`);
-  if (trimmed.length > 64) throw new Error(`${label} must be at most 64 characters`);
-  if (/[\u0000-\u001f\u007f]/.test(trimmed)) throw new Error(`${label} contains control characters`);
+  if (trimmed.length === 0) throw new GnoValidationError(`${label} must not be empty`);
+  if (trimmed.length > 64) throw new GnoValidationError(`${label} must be at most 64 characters`);
+  if (/[\u0000-\u001f\u007f]/.test(trimmed)) throw new GnoValidationError(`${label} contains control characters`);
   return trimmed;
 }
 
@@ -101,6 +138,9 @@ export function createMedRelayReader(options: MedRelayReaderOptions): MedRelayRe
       if (error instanceof GnoMalformedResponseError || error instanceof GnoDecodeError) {
         return { status: "malformed", message: error.message };
       }
+      if (error instanceof GnoValidationError) {
+        return { status: "invalid_input", message: error.message };
+      }
       return { status: "rpc_error", message: error instanceof Error ? error.message : String(error) };
     }
   }
@@ -120,27 +160,114 @@ export function createMedRelayReader(options: MedRelayReaderOptions): MedRelayRe
     });
   }
 
-  return {
-    getBatchVerification: (batchId) =>
-      readOne("GetBatchVerification", batchId, "batch ID", decodeBatchVerification),
+  /** Realm reads shaped `(T, bool)` with two string arguments. */
+  async function readOneTwoArgs<T>(
+    fn: string,
+    id1: string,
+    id2: string,
+    label1: string,
+    label2: string,
+    decode: (value: AminoTypedValue) => T,
+  ): Promise<ReadResult<T>> {
+    return run(async (): Promise<ReadResult<T>> => {
+      const expression = `${realmPath}.${fn}(${gnoStringLiteral(assertRealmId(id1, label1))}, ${gnoStringLiteral(assertRealmId(id2, label2))})`;
+      const [value, found] = await evaluate(expression, 2);
+      if (!readBool(found)) return { status: "not_found" };
+      return { status: "ok", value: decode(value) };
+    });
+  }
 
-    getBatch: (batchId) => readOne("GetBatch", batchId, "batch ID", decodeBatch),
+  /** Scalar reads returning a single value (no found flag). */
+  async function readScalar<T>(
+    fn: string,
+    decode: (value: AminoTypedValue) => T,
+  ): Promise<ReadResult<T>> {
+    return run(async (): Promise<ReadResult<T>> => {
+      const expression = `${realmPath}.${fn}()`;
+      const [value] = await evaluate(expression, 1);
+      return { status: "ok", value: decode(value) };
+    });
+  }
+
+  /** List reads returning a slice. */
+  async function readList<T>(
+    fn: string,
+    arg: string,
+    label: string,
+    decode: (value: AminoTypedValue) => T,
+  ): Promise<ReadResult<T[]>> {
+    return run(async (): Promise<ReadResult<T[]>> => {
+      const expression = `${realmPath}.${fn}(${gnoStringLiteral(assertRealmId(arg, label))})`;
+      const [slice] = await evaluate(expression, 1);
+      return { status: "ok", value: readSlice(slice, `${fn} result`).map(decode) };
+    });
+  }
+
+  /** List reads with no arguments. */
+  async function readListNoArgs<T>(
+    fn: string,
+    decode: (value: AminoTypedValue) => T,
+  ): Promise<ReadResult<T[]>> {
+    return run(async (): Promise<ReadResult<T[]>> => {
+      const expression = `${realmPath}.${fn}()`;
+      const [slice] = await evaluate(expression, 1);
+      return { status: "ok", value: readSlice(slice, `${fn} result`).map(decode) };
+    });
+  }
+
+  return {
+    // Scalar read
+    getRegulator: () => readScalar("GetRegulator", decodeAddress),
+
+    // Single-argument (T, bool) reads
+    getOrganization: (organizationId) =>
+      readOne("GetOrganization", organizationId, "organization ID", decodeOrganization),
+
+    isActiveOrganization: (organizationId) =>
+      run(async () => {
+        const expression = `${realmPath}.IsActiveOrganization(${gnoStringLiteral(assertRealmId(organizationId, "organization ID"))})`;
+        const [value] = await evaluate(expression, 1);
+        return { status: "ok", value: readBool(value) };
+      }),
 
     getProduct: (productId) => readOne("GetProduct", productId, "product ID", decodeProduct),
 
-    getOrganization: (organizationId) =>
-      readOne("GetOrganization", organizationId, "organization ID", decodeOrganization),
+    getBatch: (batchId) => readOne("GetBatch", batchId, "batch ID", decodeBatch),
+
+    getBatchVerification: (batchId) =>
+      readOne("GetBatchVerification", batchId, "batch ID", decodeBatchVerification),
 
     getRecall: (recallId) => readOne("GetRecall", recallId, "recall ID", decodeRecall),
 
     activeRecallForBatch: (batchId) => readOne("ActiveRecallForBatch", batchId, "batch ID", decodeRecall),
 
+    getRecallOversight: (recallId) => readOne("GetRecallOversight", recallId, "recall ID", decodeRecallOversight),
+
+    getInventory: (orgId, batchId) =>
+      readOneTwoArgs("GetInventory", orgId, batchId, "organization ID", "batch ID", decodeInventoryPosition),
+
+    getTransfer: (transferId) => readOne("GetTransfer", transferId, "transfer ID", decodeTransfer),
+
+    // List reads with one argument
+    listProductsByManufacturer: (manufacturerId) =>
+      readList("ListProductsByManufacturer", manufacturerId, "manufacturer ID", decodeProduct),
+
+    listBatchesByProduct: (productId) =>
+      readList("ListBatchesByProduct", productId, "product ID", decodeBatch),
+
+    listInventoryByOrganization: (orgId) =>
+      readList("ListInventoryByOrganization", orgId, "organization ID", decodeInventoryPosition),
+
+    listTransfersByOrganization: (orgId) =>
+      readList("ListTransfersByOrganization", orgId, "organization ID", decodeTransfer),
+
     listRecallsByBatch: (batchId) =>
-      run(async () => {
-        const arg = assertRealmId(batchId, "batch ID");
-        const expression = `${realmPath}.ListRecallsByBatch(${gnoStringLiteral(arg)})`;
-        const [slice] = await evaluate(expression, 1);
-        return { status: "ok", value: readSlice(slice, "ListRecallsByBatch result").map(decodeRecall) };
-      }),
+      readList("ListRecallsByBatch", batchId, "batch ID", decodeRecall),
+
+    listTransferAudit: (transferId) =>
+      readList("ListTransferAudit", transferId, "transfer ID", decodeAuditRecord),
+
+    // List reads with no arguments
+    listOrganizations: () => readListNoArgs("ListOrganizations", decodeOrganization),
   };
 }

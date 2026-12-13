@@ -1,108 +1,177 @@
-import { CalendarClock, Factory, FlaskConical, Hash, Package, ShieldAlert, ShieldCheck } from "lucide-react";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
+import {
+  CalendarClock,
+  Factory,
+  FlaskConical,
+  Hash,
+  Info,
+  Package,
+  ShieldAlert,
+  ShieldCheck,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CopyId } from "@/components/ui/CopyId";
+import { DefinitionList } from "@/components/ui/DefinitionList";
+import { DataTable } from "@/components/ui/Table";
+import { SeverityStatusBadge, RecallStatusBadge } from "@/features/shared/StatusBadges";
 import { formatCalendarDate, formatTimestamp, shortenAddress } from "@/lib/utils/format";
-import type { BatchVerification, RecallSummary } from "@/lib/types/medrelay";
+import type { Batch, BatchVerification, Product, RecallSummary } from "@/lib/types/medrelay";
 
-function severityTone(severity: RecallSummary["severity"]): BadgeTone {
-  switch (severity) {
-    case "Critical":
-    case "High":
-      return "danger";
-    case "Medium":
-      return "warning";
-    default:
-      return "neutral";
-  }
-}
-
-function Field({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div>
-      <dt className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</dt>
-      <dd className={`mt-1 text-sm text-slate-900 dark:text-slate-100 ${mono ? "font-mono break-all" : ""}`}>
-        {value}
-      </dd>
-    </div>
-  );
-}
-
-export function BatchVerificationReport({ record }: { record: BatchVerification }) {
-  const statusTone: BadgeTone = record.recalled ? "danger" : record.expired ? "warning" : "success";
-
+export function BatchVerificationReport({
+  record,
+  batch,
+  product,
+}: {
+  record: BatchVerification;
+  batch?: Batch | null;
+  product?: Product | null;
+}) {
   return (
     <div className="space-y-5">
       <Card>
-        <CardHeader className="flex flex-wrap items-center justify-between gap-3">
-          <CardTitle className="flex items-center gap-2">
-            <ShieldCheck aria-hidden className="size-4 text-emerald-600" />
-            Ledger record for batch {record.batchId}
-          </CardTitle>
+        <CardHeader className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-caption text-mr-text-muted">Public ledger record</p>
+            <CardTitle className="mt-1 flex flex-wrap items-center gap-2">
+              <ShieldCheck aria-hidden className="size-5 text-mr-success" />
+              Batch {record.batchId}
+            </CardTitle>
+            <p className="mt-1 text-sm text-mr-text-muted">
+              Read from <code className="font-mono">GetBatchVerification</code>. No wallet required.
+            </p>
+          </div>
           <div className="flex flex-wrap gap-2">
             {record.recalled ? (
-              <Badge tone="danger">
-                <ShieldAlert aria-hidden className="size-3" /> Recalled
+              <Badge tone="danger" icon={<ShieldAlert aria-hidden className="size-3" />}>
+                Recalled
               </Badge>
             ) : null}
             {record.expired ? <Badge tone="warning">Expired</Badge> : null}
             {!record.recalled && !record.expired ? (
-              <Badge tone="success">No active recall, in date</Badge>
+              <Badge tone="success">Valid — no active recall, in date</Badge>
             ) : null}
-            <Badge tone={statusTone}>{record.batchId}</Badge>
           </div>
         </CardHeader>
-        <CardContent>
-          <dl className="grid gap-5 sm:grid-cols-2">
-            <Field label="Product" value={record.productName || "—"} />
-            <Field label="Product ID" value={record.productId || "—"} mono />
-            <Field
-              label="Manufacturer"
-              value={record.manufacturerName || record.manufacturerId || "—"}
-            />
-            <Field label="Manufacturer ID" value={record.manufacturerId || "—"} mono />
-            <div className="flex items-start gap-2">
-              <Hash aria-hidden className="mt-4 size-4 shrink-0 text-slate-400" />
-              <div className="flex-1">
-                <Field label="Lot number" value={record.lotNumber || "—"} mono />
-              </div>
-            </div>
-            <div className="flex items-start gap-2">
-              <Package aria-hidden className="mt-4 size-4 shrink-0 text-slate-400" />
-              <div className="flex-1">
-                <Field label="Initial quantity" value={record.initialQuantity.toLocaleString("en-US")} />
-              </div>
-            </div>
-            <div className="flex items-start gap-2">
-              <CalendarClock aria-hidden className="mt-4 size-4 shrink-0 text-slate-400" />
-              <div className="flex-1">
-                <Field label="Manufacture date" value={formatCalendarDate(record.manufactureDate)} />
-              </div>
-            </div>
-            <div className="flex items-start gap-2">
-              <CalendarClock aria-hidden className="mt-4 size-4 shrink-0 text-slate-400" />
-              <div className="flex-1">
-                <Field label="Expiry date" value={formatCalendarDate(record.expiryDate)} />
-              </div>
-            </div>
-          </dl>
+        <CardContent className="space-y-5">
+          <DefinitionList
+            items={[
+              { label: "Product", value: record.productName || "—" },
+              { label: "Product ID", value: record.productId || "—", mono: true },
+              { label: "Manufacturer", value: record.manufacturerName || record.manufacturerId || "—" },
+              { label: "Manufacturer ID", value: record.manufacturerId || "—", mono: true },
+              { label: "Lot number", value: record.lotNumber || "—", mono: true },
+              { label: "Initial quantity", value: record.initialQuantity.toLocaleString("en-US") },
+              { label: "Manufacture date", value: formatCalendarDate(record.manufactureDate) },
+              { label: "Expiry date", value: formatCalendarDate(record.expiryDate) },
+            ]}
+          />
+          <div className="flex flex-wrap items-center gap-3 border-t border-mr-border pt-4">
+            <CopyId value={record.batchId} label="Batch ID" />
+            <span className="text-xs text-mr-text-muted">
+              Expiry is reported by the realm at read time, using its own UTC clock.
+            </span>
+          </div>
         </CardContent>
       </Card>
 
       {record.recalled ? (
-        <Card className="border-red-200 dark:border-red-900/60">
+        <Card className="border-mr-danger/30">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-red-700 dark:text-red-300">
-              <ShieldAlert aria-hidden className="size-4" />
+            <CardTitle className="flex items-center gap-2 text-mr-danger">
+              <ShieldAlert aria-hidden className="size-5" />
               Active recall {record.activeRecallId}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <dl className="grid gap-5 sm:grid-cols-2">
-              <Field label="Severity" value={record.recallSeverity || "—"} />
-              <Field label="Issued by" value={shortenAddress(record.recallIssuedBy)} mono />
-              <Field label="Issued at" value={formatTimestamp(record.recallIssuedAt)} />
-              <Field label="Reason" value={record.recallReason || "—"} />
-            </dl>
+            <DefinitionList
+              items={[
+                {
+                  label: "Severity",
+                  value: <SeverityStatusBadge severity={record.recallSeverity} />,
+                },
+                { label: "Issued by", value: shortenAddress(record.recallIssuedBy), mono: true },
+                { label: "Issued at", value: formatTimestamp(record.recallIssuedAt) },
+                { label: "Reason", value: record.recallReason || "—" },
+              ]}
+            />
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardContent className="flex items-start gap-3 text-sm">
+            <ShieldCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-mr-success" />
+            <div>
+              <p className="font-medium text-mr-text">No active recall for this batch.</p>
+              <p className="mt-1 text-mr-text-muted">
+                The realm reports no recall in the Active state. Cleared recalls remain in the
+                history below.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <FlaskConical aria-hidden className="size-5 text-mr-text-muted" />
+            Public recall history ({record.recallHistory.length})
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <DataTable<RecallSummary>
+            columns={[
+              {
+                key: "recall",
+                header: "Recall",
+                render: (recall) => <span className="font-mono text-xs">{recall.recallId}</span>,
+              },
+              {
+                key: "severity",
+                header: "Severity",
+                render: (recall) => <SeverityStatusBadge severity={recall.severity} />,
+              },
+              {
+                key: "status",
+                header: "Status",
+                render: (recall) => <RecallStatusBadge status={recall.status} />,
+              },
+              {
+                key: "issued",
+                header: "Issued",
+                render: (recall) => <span className="whitespace-nowrap">{formatTimestamp(recall.issuedAt)}</span>,
+              },
+              {
+                key: "cleared",
+                header: "Cleared",
+                render: (recall) => <span className="whitespace-nowrap">{recall.clearedAt ? formatTimestamp(recall.clearedAt) : "—"}</span>,
+              },
+              { key: "reason", header: "Reason", render: (recall) => <span className="text-sm">{recall.reason}</span> },
+            ]}
+            data={record.recallHistory}
+            keyExtractor={(recall) => recall.recallId}
+            emptyTitle="No recall has ever been issued for this batch."
+          />
+        </CardContent>
+      </Card>
+
+      {product ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Info aria-hidden className="size-5 text-mr-text-muted" />
+              Product record
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <DefinitionList
+              items={[
+                { label: "Product code", value: product.code, mono: true },
+                { label: "Description", value: product.description || "—" },
+                { label: "Status", value: product.status },
+                { label: "Registered at", value: formatTimestamp(product.registeredAt) },
+              ]}
+            />
           </CardContent>
         </Card>
       ) : null}
@@ -110,54 +179,42 @@ export function BatchVerificationReport({ record }: { record: BatchVerification 
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <FlaskConical aria-hidden className="size-4 text-slate-400" />
-            Public recall history ({record.recallHistory.length})
+            <Hash aria-hidden className="size-5 text-mr-text-muted" />
+            Provenance
           </CardTitle>
         </CardHeader>
-        <CardContent>
-          {record.recallHistory.length === 0 ? (
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              No recall has ever been issued for this batch.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  <tr>
-                    <th className="py-2 pr-4 font-medium">Recall</th>
-                    <th className="py-2 pr-4 font-medium">Severity</th>
-                    <th className="py-2 pr-4 font-medium">Status</th>
-                    <th className="py-2 pr-4 font-medium">Issued</th>
-                    <th className="py-2 font-medium">Reason</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {record.recallHistory.map((recall) => (
-                    <tr key={recall.recallId}>
-                      <td className="py-2 pr-4 font-mono text-xs">{recall.recallId}</td>
-                      <td className="py-2 pr-4">
-                        <Badge tone={severityTone(recall.severity)}>{recall.severity}</Badge>
-                      </td>
-                      <td className="py-2 pr-4">
-                        <Badge tone={recall.status === "Active" ? "danger" : "neutral"}>{recall.status}</Badge>
-                      </td>
-                      <td className="py-2 pr-4 whitespace-nowrap">{formatTimestamp(recall.issuedAt)}</td>
-                      <td className="py-2">{recall.reason}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        <CardContent className="space-y-4">
+          <DefinitionList
+            items={[
+              { label: "Batch ID", value: record.batchId, mono: true },
+              { label: "Registered at", value: batch ? formatTimestamp(batch.registeredAt) : "Unavailable" },
+              { label: "Registered by", value: batch ? shortenAddress(batch.registeredBy) : "Unavailable", mono: true },
+              { label: "Product ID", value: record.productId, mono: true },
+              { label: "Manufacturer ID", value: record.manufacturerId, mono: true },
+            ]}
+          />
+          <div className="grid gap-3 text-xs sm:grid-cols-3">
+            <div className="rounded-md border border-mr-border bg-mr-surface p-3">
+              <p className="flex items-center gap-1 font-medium text-mr-text">
+                <Package aria-hidden className="size-3.5" /> Ledger fact
+              </p>
+              <p className="mt-1 text-mr-text-muted">Registered by a transaction and read back from the realm.</p>
             </div>
-          )}
+            <div className="rounded-md border border-mr-border bg-mr-surface p-3">
+              <p className="flex items-center gap-1 font-medium text-mr-text">
+                <Factory aria-hidden className="size-3.5" /> Manufacturer claim
+              </p>
+              <p className="mt-1 text-mr-text-muted">Names, lot, and dates are entered by the manufacturer, not verified by the realm.</p>
+            </div>
+            <div className="rounded-md border border-mr-border bg-mr-surface p-3">
+              <p className="flex items-center gap-1 font-medium text-mr-text">
+                <CalendarClock aria-hidden className="size-3.5" /> Physical world
+              </p>
+              <p className="mt-1 text-mr-text-muted">A matching record does not prove a physical package is genuine or unaltered.</p>
+            </div>
+          </div>
         </CardContent>
       </Card>
-
-      <p className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400">
-        <Factory aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-        These are facts recorded by the manufacturer and the regulator on the Gno ledger. A matching
-        record shows what the ledger holds for this batch ID; it is not a proof that a physical
-        package is genuine or unaltered.
-      </p>
     </div>
   );
 }

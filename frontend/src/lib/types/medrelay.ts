@@ -96,3 +96,97 @@ export interface BatchVerification {
   recallIssuedBy: string;
   recallHistory: RecallSummary[];
 }
+
+// ---- New types for the expanded public read surface ----
+
+export type TransferStatus = "Pending" | "Accepted" | "Rejected" | "Cancelled";
+
+export interface InventoryPosition {
+  organizationId: string;
+  batchId: string;
+  available: number;
+  reserved: number;
+}
+
+export type AuditAction =
+  | "TransferInitiated"
+  | "TransferAccepted"
+  | "TransferRejected"
+  | "TransferCancelled"
+  | "TransferRecallResolved"
+  | "RecallIssued"
+  | "RecallCleared"
+  | "RecallAcknowledged"
+  | "RecallResponseSubmitted";
+
+export interface AuditRecord {
+  transferId: string;
+  recallId: string;
+  action: AuditAction;
+  organizationId: string;
+  wallet: string;
+  timestamp: string | null;
+}
+
+export interface Transfer {
+  id: string;
+  batchId: string;
+  senderId: string;
+  recipientId: string;
+  quantity: number;
+  status: TransferStatus;
+  initiatedAt: string | null;
+  initiatedBy: string;
+  acceptedAt: string | null;
+  acceptedBy: string;
+  rejectedAt: string | null;
+  rejectedBy: string;
+  cancelledAt: string | null;
+  cancelledBy: string;
+}
+
+export interface RecallAcknowledgement {
+  recallId: string;
+  organizationId: string;
+  wallet: string;
+  acknowledgedAt: string | null;
+}
+
+export interface RecallResponse {
+  recallId: string;
+  organizationId: string;
+  wallet: string;
+  ledgerHolding: number;
+  quarantined: number;
+  dispensedBeforeRecall: number;
+  damaged: number;
+  returned: number;
+  unreconciled: number;
+  submittedAt: string | null;
+}
+
+/**
+ * RecallOversight is the public accountability record for a recall: the recall
+ * itself plus every acknowledgement, response, and audit entry recorded against
+ * it. It is a read projection, not stored state.
+ */
+export interface RecallOversight {
+  recall: Recall;
+  acknowledgements: RecallAcknowledgement[];
+  responses: RecallResponse[];
+  audit: AuditRecord[];
+}
+
+/**
+ * Coverage report for derived data that traverses multiple reads.
+ * Used when the frontend must combine several realm reads that have no
+ * single-query equivalent (e.g., global recall index, organization-wide audit).
+ */
+export interface TraversalReport {
+  generatedAt: string;
+  complete: boolean;
+  scanned: number;
+  capped: boolean;
+  failures: number;
+  notes: string[];
+}

@@ -31,3 +31,11 @@ export class GnoDecodeError extends Error {
     this.name = "GnoDecodeError";
   }
 }
+
+/** Client-side validation failure (empty ID, oversized ID, control characters). */
+export class GnoValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "GnoValidationError";
+  }
+}
