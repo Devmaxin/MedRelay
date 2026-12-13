@@ -2338,8 +2338,8 @@ func TestDetailedRecallReadsAreRegulatorOnly(cur realm, t *testing.T) {
 	expectAbort(t, "unauthorized: regulator only", func() { recallAuditAs(cur, stranger, "recall-1") })
 
 	// Public recall facts stay open and need no wallet. BatchVerification has no
-	// acknowledgement or response fields, so organizational reporting detail is
-	// excluded by the shape of the value, not merely by convention.
+	// acknowledgement or response fields, so it still excludes organizational
+	// reporting detail, while GetRecallOversight exposes that detail publicly.
 	recall, exists := GetRecall("recall-1")
 	if !exists || recall.Status != RecallActive || recall.Reason != "Contamination" {
 		t.Errorf("public recall lookup failed: %+v", recall)
@@ -2360,5 +2360,175 @@ func TestDetailedRecallReadsAreRegulatorOnly(cur realm, t *testing.T) {
 	}
 	if len(verification.RecallHistory) != 1 || verification.RecallHistory[0].Status != RecallActive {
 		t.Errorf("verification did not report recall history: %+v", verification.RecallHistory)
+	}
+}
+
+func TestGetRegulator(cur realm, t *testing.T) {
+	reg := testAddress("regulator")
+	other := testAddress("other-regulator")
+	resetState(reg)
+	if got := GetRegulator(); got != reg {
+		t.Errorf("GetRegulator() = %v, want %v", got, reg)
+	}
+
+	// The read does not depend on the caller.
+	stranger := testAddress("stranger-wallet")
+	testing.SetRealm(testing.NewUserRealm(stranger))
+	if got := GetRegulator(); got != reg {
+		t.Errorf("GetRegulator() as stranger = %v, want %v", got, reg)
+	}
+
+	// A regulator write does not change it.
+	mfr := testAddress("mfr-wallet")
+	seedManufacturerBatch(cur, t, reg, mfr, "batch-1", 100)
+	issueRecall(cur, reg, "recall-1", "batch-1", "Contamination", RecallSeverityHigh)
+	if got := GetRegulator(); got != reg {
+		t.Errorf("GetRegulator() after write = %v, want %v", got, reg)
+	}
+
+	// It follows state rather than a hardcoded value.
+	resetState(other)
+	if got := GetRegulator(); got != other {
+		t.Errorf("GetRegulator() after reset = %v, want %v", got, other)
+	}
+}
+
+func TestGetRecallOversight(cur realm, t *testing.T) {
+	reg := testAddress("regulator")
+	mfr := testAddress("mfr-wallet")
+	dist := testAddress("dist-wallet")
+	resetState(reg)
+	seedManufacturerBatch(cur, t, reg, mfr, "batch-1", 1000)
+	mustActiveOrg(cur, t, reg, "dist-1", Distributor, dist)
+	initiateTransfer(cur, mfr, "tr-1", "batch-1", "mfr-1", "dist-1", 400)
+	issueRecall(cur, reg, "recall-1", "batch-1", "Contamination", RecallSeverityHigh)
+	acknowledgeRecall(cur, mfr, "recall-1")
+	submitRecallResponse(cur, mfr, "recall-1", 900, 50, 25, 25)
+
+	// Public read: no actAs wrapper and no realm handle.
+	oversight, ok := GetRecallOversight("recall-1")
+	if !ok {
+		t.Fatal("GetRecallOversight reported a known recall as missing")
+	}
+	if oversight.Recall.ID != "recall-1" || oversight.Recall.BatchID != "batch-1" ||
+		oversight.Recall.Status != RecallActive || oversight.Recall.Reason != "Contamination" {
+		t.Errorf("unexpected recall: %+v", oversight.Recall)
+	}
+	if len(oversight.Acknowledgements) != 1 {
+		t.Fatalf("expected one acknowledgement, got %d", len(oversight.Acknowledgements))
+	}
+	ack := oversight.Acknowledgements[0]
+	if ack.RecallID != "recall-1" || ack.OrganizationID != "mfr-1" || ack.Wallet != mfr || ack.AcknowledgedAt.IsZero() {
+		t.Errorf("unexpected acknowledgement: %+v", ack)
+	}
+	if len(oversight.Responses) != 1 {
+		t.Fatalf("expected one response, got %d", len(oversight.Responses))
+	}
+	response := oversight.Responses[0]
+	if response.OrganizationID != "mfr-1" || response.Wallet != mfr || response.LedgerHolding != 1000 ||
+		response.Quarantined != 900 || response.DispensedBeforeRecall != 50 || response.Damaged != 25 ||
+		response.Returned != 25 || response.Unreconciled != 0 || response.SubmittedAt.IsZero() {
+		t.Errorf("unexpected response: %+v", response)
+	}
+
+	// Only recall audit entries are returned; the transfer audit entry is excluded.
+	if len(oversight.Audit) != 3 {
+		t.Fatalf("expected three recall audit entries, got %d: %+v", len(oversight.Audit), oversight.Audit)
+	}
+	wantActions := []AuditAction{AuditRecallIssued, AuditRecallAcknowledged, AuditRecallResponseSubmitted}
+	for i, want := range wantActions {
+		if oversight.Audit[i].Action != want || oversight.Audit[i].RecallID != "recall-1" {
+			t.Errorf("audit[%d] = %+v, want action %s", i, oversight.Audit[i], want)
+		}
+	}
+	if oversight.Audit[0].OrganizationID != "" || oversight.Audit[0].Wallet != reg {
+		t.Errorf("issue audit entry lost regulator attribution: %+v", oversight.Audit[0])
+	}
+	if oversight.Audit[1].OrganizationID != "mfr-1" || oversight.Audit[1].Wallet != mfr {
+		t.Errorf("acknowledgement audit entry lost organization attribution: %+v", oversight.Audit[1])
+	}
+
+	// Whitespace around the ID is trimmed.
+	trimmed, ok := GetRecallOversight(" recall-1 ")
+	if !ok || trimmed.Recall.ID != "recall-1" {
+		t.Errorf("trimmed lookup failed: %+v, %v", trimmed.Recall, ok)
+	}
+
+	// Unknown and blank IDs are reported as missing.
+	if _, ok := GetRecallOversight("missing"); ok {
+		t.Error("unknown recall reported as existing")
+	}
+	if _, ok := GetRecallOversight("   "); ok {
+		t.Error("blank recall ID reported as existing")
+	}
+
+	// Mutating returned values must not change realm state.
+	oversight.Acknowledgements[0].OrganizationID = "dist-1"
+	oversight.Responses[0].Quarantined = 0
+	oversight.Audit[0].Action = AuditRecallCleared
+	fresh, _ := GetRecallOversight("recall-1")
+	if fresh.Acknowledgements[0].OrganizationID != "mfr-1" {
+		t.Error("caller modified an acknowledgement through the oversight read")
+	}
+	if fresh.Responses[0].Quarantined != 900 {
+		t.Error("caller modified a response through the oversight read")
+	}
+	if fresh.Audit[0].Action != AuditRecallIssued {
+		t.Error("caller modified an audit entry through the oversight read")
+	}
+}
+
+func TestGetRecallOversightAfterClear(cur realm, t *testing.T) {
+	reg := testAddress("regulator")
+	mfr := testAddress("mfr-wallet")
+	resetState(reg)
+	seedManufacturerBatch(cur, t, reg, mfr, "batch-1", 1000)
+	issueRecall(cur, reg, "recall-1", "batch-1", "Contamination", RecallSeverityHigh)
+	acknowledgeRecall(cur, mfr, "recall-1")
+	clearRecall(cur, reg, "recall-1")
+
+	oversight, ok := GetRecallOversight("recall-1")
+	if !ok {
+		t.Fatal("cleared recall reported as missing")
+	}
+	if oversight.Recall.Status != RecallCleared {
+		t.Errorf("expected cleared status, got %s", oversight.Recall.Status)
+	}
+	if oversight.Recall.ClearedAt.IsZero() || oversight.Recall.ClearedBy != reg {
+		t.Errorf("clearance fields not set: %+v", oversight.Recall)
+	}
+	if len(oversight.Acknowledgements) != 1 || oversight.Acknowledgements[0].OrganizationID != "mfr-1" {
+		t.Errorf("acknowledgement lost after clearance: %+v", oversight.Acknowledgements)
+	}
+	if len(oversight.Audit) != 3 {
+		t.Fatalf("expected issue, acknowledgement, and clear audit entries, got %d", len(oversight.Audit))
+	}
+	if oversight.Audit[2].Action != AuditRecallCleared || oversight.Audit[2].RecallID != "recall-1" {
+		t.Errorf("clearance audit entry missing: %+v", oversight.Audit[2])
+	}
+}
+
+func TestGetRecallOversightEmpty(cur realm, t *testing.T) {
+	reg := testAddress("regulator")
+	mfr := testAddress("mfr-wallet")
+	resetState(reg)
+	seedManufacturerBatch(cur, t, reg, mfr, "batch-1", 1000)
+	issueRecall(cur, reg, "recall-1", "batch-1", "Contamination", RecallSeverityHigh)
+
+	oversight, ok := GetRecallOversight("recall-1")
+	if !ok {
+		t.Fatal("known recall reported as missing")
+	}
+	if oversight.Acknowledgements == nil || len(oversight.Acknowledgements) != 0 {
+		t.Errorf("expected non-nil empty acknowledgements, got %#v", oversight.Acknowledgements)
+	}
+	if oversight.Responses == nil || len(oversight.Responses) != 0 {
+		t.Errorf("expected non-nil empty responses, got %#v", oversight.Responses)
+	}
+	if oversight.Audit == nil || len(oversight.Audit) != 1 {
+		t.Fatalf("expected exactly the issue audit entry, got %#v", oversight.Audit)
+	}
+	if oversight.Audit[0].Action != AuditRecallIssued || oversight.Audit[0].RecallID != "recall-1" {
+		t.Errorf("unexpected audit entry: %+v", oversight.Audit[0])
 	}
 }

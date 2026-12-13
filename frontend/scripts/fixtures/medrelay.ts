@@ -2,9 +2,8 @@
  * Fixtures with the field order of the realm's structs (realm.gno), encoded in
  * the wire format captured from a live node.
  *
- * These are test data, not chain data: a batch cannot currently be created
- * on-chain through the public message path (see README), so the batch-shaped
- * records here are what the decoder and the UI are exercised with.
+ * These are test data for exercising the decoder and adapter. They do not
+ * represent live chain state.
  */
 
 import {
@@ -115,4 +114,66 @@ export const batchVerificationNoRecall = gnoStruct(`${MODULE}.BatchVerification`
   gnoTime(null),
   gnoAddress(""),
   gnoSlice(`${MODULE}.RecallSummary`, []),
+]);
+
+// ---- New fixtures for expanded public read surface ----
+
+export const inventoryPosition = gnoStruct(`${MODULE}.InventoryPosition`, [
+  gnoString("org-mfr"),
+  gnoString("batch-amx-001"),
+  gnoInt(500),
+  gnoInt(200),
+]);
+
+export const transfer = gnoStruct(`${MODULE}.Transfer`, [
+  gnoString("transfer-001"),
+  gnoString("batch-amx-001"),
+  gnoString("org-mfr"),
+  gnoString("org-dist"),
+  gnoInt(100),
+  gnoNamedString(`${MODULE}.TransferStatus`, "Pending"),
+  gnoTime("2026-11-28T10:00:00Z"),
+  gnoAddress("g1pv2jjdlz9cast4u9d4e55j0c6ekyzelaa32nyt"),
+  gnoTime(null),
+  gnoAddress(""),
+  gnoTime(null),
+  gnoAddress(""),
+  gnoTime(null),
+  gnoAddress(""),
+]);
+
+export const auditRecord = gnoStruct(`${MODULE}.AuditRecord`, [
+  gnoString("transfer-001"),
+  gnoString(""),
+  gnoNamedString(`${MODULE}.AuditAction`, "TransferInitiated"),
+  gnoString("org-mfr"),
+  gnoAddress("g1pv2jjdlz9cast4u9d4e55j0c6ekyzelaa32nyt"),
+  gnoTime("2026-11-28T10:00:00Z"),
+]);
+
+export const recallAcknowledgement = gnoStruct(`${MODULE}.RecallAcknowledgement`, [
+  gnoString("recall-001"),
+  gnoString("org-dist"),
+  gnoAddress("g1distaddr1234567890123456789012345678901234"),
+  gnoTime("2026-11-28T11:00:00Z"),
+]);
+
+export const recallResponse = gnoStruct(`${MODULE}.RecallResponse`, [
+  gnoString("recall-001"),
+  gnoString("org-dist"),
+  gnoAddress("g1distaddr1234567890123456789012345678901234"),
+  gnoInt(300),
+  gnoInt(150),
+  gnoInt(50),
+  gnoInt(25),
+  gnoInt(25),
+  gnoInt(50),
+  gnoTime("2026-11-28T12:00:00Z"),
+]);
+
+export const recallOversight = gnoStruct(`${MODULE}.RecallOversight`, [
+  recall,
+  gnoSlice(`${MODULE}.RecallAcknowledgement`, [recallAcknowledgement]),
+  gnoSlice(`${MODULE}.RecallResponse`, [recallResponse]),
+  gnoSlice(`${MODULE}.AuditRecord`, [auditRecord]),
 ]);

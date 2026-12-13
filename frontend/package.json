@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "check:decoder": "tsx scripts/check-decoder.ts",
     "check:live": "tsx scripts/check-live.ts",
-    "check:wallet": "tsx scripts/check-wallet.ts"
+    "check:wallet": "tsx scripts/check-wallet.ts",
+    "check:role": "tsx scripts/check-role.ts",
+    "check:writes": "tsx scripts/check-writes.ts"
   },
   "dependencies": {
     "clsx": "^2.1.1",

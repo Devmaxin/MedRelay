@@ -28,6 +28,10 @@ async function report(label: string, promise: Promise<ReadResult<unknown>>): Pro
     console.log(`  ok    ${label}: not found (the node answered)`);
     return;
   }
+  if (result.status === "invalid_input") {
+    console.log(`  ok    ${label}: invalid input rejected (${result.message})`);
+    return;
+  }
   failures += 1;
   console.log(`  FAIL  ${label}: ${result.status} — ${result.message}`);
 }
@@ -35,6 +39,7 @@ async function report(label: string, promise: Promise<ReadResult<unknown>>): Pro
 async function main(): Promise<void> {
   console.log(`live adapter check against ${rpcUrl} (${realmPath})\n`);
 
+  // --- Existing 7 reads ---
   await report("GetProduct(prod-amx)", reader.getProduct("prod-amx"));
   await report("GetOrganization(org-mfr)", reader.getOrganization("org-mfr"));
   await report("GetBatch(batch-amx-001)", reader.getBatch("batch-amx-001"));
@@ -43,6 +48,30 @@ async function main(): Promise<void> {
   await report("GetRecall(recall-001)", reader.getRecall("recall-001"));
   await report("ListRecallsByBatch(batch-amx-001)", reader.listRecallsByBatch("batch-amx-001"));
   await report("ActiveRecallForBatch(batch-amx-001)", reader.activeRecallForBatch("batch-amx-001"));
+
+  // --- 11 new reads ---
+  await report("GetRegulator()", reader.getRegulator());
+  await report("IsActiveOrganization(org-mfr)", reader.isActiveOrganization("org-mfr"));
+  await report("ListOrganizations()", reader.listOrganizations());
+  await report("ListProductsByManufacturer(org-mfr)", reader.listProductsByManufacturer("org-mfr"));
+  await report("ListBatchesByProduct(prod-amx)", reader.listBatchesByProduct("prod-amx"));
+  await report("GetInventory(org-mfr,batch-amx-001)", reader.getInventory("org-mfr", "batch-amx-001"));
+  await report("ListInventoryByOrganization(org-mfr)", reader.listInventoryByOrganization("org-mfr"));
+  await report("GetTransfer(transfer-001)", reader.getTransfer("transfer-001"));
+  await report("ListTransfersByOrganization(org-mfr)", reader.listTransfersByOrganization("org-mfr"));
+  await report("ListTransferAudit(transfer-001)", reader.listTransferAudit("transfer-001"));
+  await report("GetRecallOversight(recall-001)", reader.getRecallOversight("recall-001"));
+
+  // Not-found checks for new reads
+  await report("GetInventory(no-org,no-batch)", reader.getInventory("no-org", "no-batch"));
+  await report("GetTransfer(no-transfer)", reader.getTransfer("no-transfer"));
+  await report("GetRecallOversight(no-recall)", reader.getRecallOversight("no-recall"));
+  await report("IsActiveOrganization(no-org)", reader.isActiveOrganization("no-org"));
+
+  // Invalid input classification
+  await report("GetProduct(oversized-id)", reader.getProduct("x".repeat(65)));
+  await report("GetOrganization(empty-id)", reader.getOrganization(""));
+  await report("GetBatch(control-char-id)", reader.getBatch("id\x00"));
 
   // Set GNO_EXPECT_BATCH after registering a batch to require a populated record.
   const expectedBatch = process.env.GNO_EXPECT_BATCH?.trim();
