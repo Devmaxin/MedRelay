@@ -1,12 +1,23 @@
 # MedRelay frontend
 
-The public read surface over the MedRelay Gno realm (`gno.land/r/g1j5xqmjd8vhpdylmqgwdds22us9r9efr8wn22cp/medrelay`).
-Two screens ship: public batch verification (`/verify`, no wallet needed) and
-batch registration (`/register`, signed by an Adena wallet). Dashboards,
-transfers, recalls and regulator views are later stages.
+The user interface over the MedRelay Gno realm (`gno.land/r/g1j5xqmjd8vhpdylmqgwdds22us9r9efr8wn22cp/medrelay`),
+which is **live on the Onyx testnet (`onyx-1`)**. It has three surfaces:
+
+- **Public** (no wallet): landing page, `/about`, `/how-it-works`, `/recalls`,
+  and batch verification at `/verify` and `/verify/<batchId>`.
+- **Workspace** (an approved organization's wallet): `/app` overview,
+  `/app/organization`, `/app/products`, `/app/batches`, `/app/inventory`,
+  `/app/transfers`, `/app/recalls`, and organization registration at
+  `/register`.
+- **Regulator** (the deployer's wallet): `/regulator` overview,
+  `/regulator/organizations`, `/regulator/recalls`, `/regulator/transfers`.
+
+Writes are signed with an [Adena](https://adena.app) wallet and broadcast as
+`vm.m_call` messages; reads are wallet-free `abci_query` calls.
 
 The Gno realm lives in the repository root (`realm.gno`, `realm_test.gno`,
-`gnomod.toml`) and is not touched by this package.
+`gnomod.toml`) and is not touched by this package. See the root `README.md` for
+the realm's data model, roles, and deployment status.
 
 ## Requirements
 
@@ -49,29 +60,42 @@ committed file. Chain IDs in use: `onyx-1` (Onyx testnet), `gnoland-1`
 | `npm run check:decoder` | Offline checks: wire-format fixtures → domain values, plus adapter behaviour against a stubbed transport |
 | `npm run check:live` | Runs the read adapter against a real node (`GNO_RPC_URL`, `GNO_REALM_PATH`) |
 | `npm run check:wallet` | Offline checks: Adena failure mapping, network guard, tx polling, registration states |
+| `npm run check:role` | Offline checks: role resolution, wallet switching, stale-role handling |
+| `npm run check:writes` | Offline checks: every write message builder's argument order and validation |
 
 ## Layout
 
 ```
 src/
-  app/                     App Router routes (/, /verify, /register) and the GnoConnect meta tags
-  components/ui/           Small local primitives (button, card, badge, input)
+  app/                     App Router route groups and the GnoConnect meta tags
+    (public)/              /, /about, /how-it-works, /recalls, /verify[/batchId]
+    (workspace)/           /register, /app[/organization|products|batches|inventory|transfers|recalls]
+    (regulator)/           /regulator[/organizations|recalls|transfers]
+  components/layout/       Public header, workspace/regulator sidebars, topbar, mobile nav
+  components/ui/           Local primitives (button, card, badge, input, table, dialog, toast, …)
   features/
-    blockchain/            RegisterBatch message builder, write flow, tx confirmation, TxLinks
-    verification/          The batch verification screen and its report
-    wallet/                Adena adapter, failure mapping, network guard, wallet provider, connect button
+    blockchain/            Write builders, message signatures, tx confirmation, TxLinks
+    public/                Landing, about, how-it-works, public recall list
+    recalls/               Recall detail, acknowledgement, response, oversight views
+    regulator/             Regulator dashboards and actions
+    shared/                Cross-surface read hooks and presentational pieces
+    verification/          Batch verification screen and report
+    wallet/                Adena adapter, role resolution, network guard, wallet provider
+    workspace/             Organization workspace screens
+  hooks/                   Shared React hooks
   lib/
     config/env.ts          Environment parsing and defaults
     gno/client.ts          JSON-RPC transport (abci_query)
     gno/typedvalue.ts      Amino TypedValue decoder
     gno/codec.ts           Realm structs → domain types
+    gno/derived.ts         Derived read helpers
     gno/adapter.ts         The MedRelay read adapter
     types/medrelay.ts      Domain types mirroring the realm
-scripts/                   check:decoder and check:live harnesses
+scripts/                   check:decoder / live / wallet / role / writes harnesses
 ```
 
-`features/{organization,regulator}` from the original plan are intentionally
-absent: those dashboards are a later stage.
+The `(regulator)` and `(workspace)` route groups are guarded by the connected
+wallet's role, resolved from the realm (`GetRegulator`, `GetOrganization`).
 
 ## How reads work
 
@@ -84,12 +108,18 @@ gno.land/r/g1j5xqmjd8vhpdylmqgwdds22us9r9efr8wn22cp/medrelay.GetBatchVerificatio
 ```
 
 Wrapped functions: `GetBatchVerification`, `GetBatch`, `GetProduct`,
-`GetOrganization`, `GetRecall`, `ListRecallsByBatch`, `ActiveRecallForBatch`.
+`GetOrganization`, `IsActiveOrganization`, `ListOrganizations`,
+`ListProductsByManufacturer`, `ListBatchesByProduct`, `GetInventory`,
+`ListInventoryByOrganization`, `GetTransfer`, `ListTransfersByOrganization`,
+`ListTransferAudit`, `GetRecall`, `ListRecallsByBatch`, `ActiveRecallForBatch`,
+`GetRecallOversight`, `GetRegulator`.
 
-Not wrapped, by design: `ListRecallAcknowledgements`, `ListRecallResponses` and
-`ListRecallAudit`. Those are crossing functions gated by `assertRegulator` in
-the realm — they are regulator-only, and nothing in the public UI tries to read
-them.
+Public reads use the non-crossing functions. The regulator-gated crossing
+functions `ListRecallAcknowledgements`, `ListRecallResponses` and
+`ListRecallAudit` are deliberately **not** wrapped: the regulator surface reads
+the same records through the public `GetRecallOversight`, so the UI never
+depends on a caller-gated read and the accountability data stays readable
+without a wallet.
 
 Every call resolves to a discriminated result — `ok`, `not_found`, `rpc_error`
 or `malformed` — so "the realm has no such batch" never looks like "the node
@@ -202,22 +232,35 @@ yet", which is why it is not treated as failure.
 
 ## What is verified, and what is not
 
-Verified by running it:
+### Last run: 2026-12-13 (this repository, Onyx configured)
 
-- `npm run typecheck`, `npm run lint`, `npm run build`
-- `npm run check:decoder` — all decoders, the adapter's result mapping, and its
-  guards, against fixtures in the exact wire format captured from a node
+| Command | Result |
+| --- | --- |
+| `npm run typecheck` | Pass |
+| `npm run build` | Pass — 33/33 pages, TypeScript clean |
+| `npm run check:decoder` | Pass |
+| `npm run check:wallet` | Pass |
+| `npm run check:role` | Pass |
+| `npm run check:writes` | Pass |
+| `npm run check:live` (against Onyx) | Pass — read adapter, empty-state and `not_found` paths, `GetRegulator()` = deployer |
+| `npm run lint` | **Fail** — 14 errors, 98 warnings (remaining errors are React Compiler structural findings; unescaped entities and internal `<a>` navigation are fixed) |
+
+### Historical evidence (earlier local `gnodev` runs)
+
+The following describes earlier verification against a local chain. It is kept
+for context; it is **not** a claim about the current tree.
+
 - `npm run check:live` — the read adapter against a local `gnodev` node running
   this realm, including real `GetProduct`/`GetOrganization` records, `not_found`
   paths, and an unreachable node mapping to `rpc_error`
 - A **real batch registered on a live local chain**: `RegisterBatch` called
   through the VM's argument converter (`gnokey maketx call`) with string dates,
-  then read back by `GetBatchVerification` — the decoded record carries the
+  then read back by `GetBatchVerification` — the decoded record carried the
   product and manufacturer names, the lot number, both dates at UTC midnight, the
   declared quantity, and the correct `recalled`/`expired` flags for two batches
   (one in date, one expired)
 - `/verify` loaded in a browser against that node: `/verify?batch=batch-amx-001`
-  prefills the field and renders the populated report; `batch-amx-002` renders
+  prefilled the field and rendered the populated report; `batch-amx-002` rendered
   the `Expired` badge
 
 The app uses the system font stack rather than a webfont, so it builds and runs
@@ -248,23 +291,35 @@ could not be exercised without the extension.
 
 ## Known limitations
 
-1. **The realm is not deployed anywhere.** Nothing is running on a public
-   testnet. Point `NEXT_PUBLIC_GNO_RPC_URL` at a node that has it deployed
-   (locally: `gnodev local` from the repository root, chain ID `dev`).
-2. **Adena documents no revoke/logout call and no way to remove an event
+1. **The realm is live on the Onyx testnet, not on mainnet.** The configured
+   deployment is chain `onyx-1` at
+   `gno.land/r/g1j5xqmjd8vhpdylmqgwdds22us9r9efr8wn22cp/medrelay`. Nothing is
+   deployed to Gno.land mainnet (`gnoland-1`). For local work, run `gnodev` from
+   the repository root and point `NEXT_PUBLIC_GNO_RPC_URL` at
+   `http://127.0.0.1:26657` with `NEXT_PUBLIC_GNO_CHAIN_ID=dev`.
+2. **The Onyx realm is empty.** No organizations, products, batches, transfers,
+   or recalls have been created on-chain, so every list is empty and every lookup
+   returns `not_found`. That is the pre-demo state, not a bug.
+3. **`npm run lint` does not pass.** 14 errors and 98 warnings remain, all React
+   Compiler structural findings in the wallet and data-loading hooks. Escaped
+   entities and `<a>` elements used for internal navigation were cleaned up.
+   `typecheck` and `build` both pass.
+4. **The realm has no `Render()`.** Its gnoweb page shows the package's files and
+   actions, not a product page.
+5. **Adena documents no revoke/logout call and no way to remove an event
    listener.** Chain identity comes from `GetAccount().data.chainId`;
    "disconnect" clears local state only, and the domain stays whitelisted inside
    the wallet until the user removes it there. `adena.On` has no documented
    counterpart, so handlers are detached locally instead of unsubscribed.
-3. **The `@gnolang/gno-js-client` reference docs are missing.**
+6. **The `@gnolang/gno-js-client` reference docs are missing.**
    <https://docs.gno.land/reference/gno-js-client/> returns 404, so only its
    README-level API could be confirmed. This app therefore uses the documented
    JSON-RPC surface directly instead of that client, and does not claim any API
    of it beyond `GnoJSONRPCProvider.create` and `getRenderOutput`.
-4. **GnoConnect "run calls" is a TODO in the spec.** Meta tags, TxLinks and
+7. **GnoConnect "run calls" is a TODO in the spec.** Meta tags, TxLinks and
    domain scoping are implemented; there is no defined callback or
    serialised-transaction format to implement, so none is invented.
-5. **Adena's docs are internally inconsistent** (nested `messages` in one code
+8. **Adena's docs are internally inconsistent** (nested `messages` in one code
    block vs top level in every sample; sample payloads with JSON syntax errors;
    `account_number` vs `accountNumber`). `parseAccount` accepts both spellings
    and every response is structurally validated before use.
