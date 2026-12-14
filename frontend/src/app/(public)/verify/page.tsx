@@ -5,16 +5,16 @@ import { BatchVerificationScreen } from "@/features/verification/BatchVerificati
 import { VerifyBatchRedirect } from "@/features/verification/VerifyBatchRedirect";
 
 export const metadata: Metadata = {
-  title: "Verify a batch · MedRelay",
+  title: "Verify a batch",
   description: "Look up a medicine batch record on the Gno ledger.",
 };
 
 export default function VerifyPage() {
   return (
-    <div>
+    <div className="container-public-content py-12 sm:py-16">
       <PageHeader
-        title="Verify a batch"
-        description="Enter a batch ID to read its public record: product, manufacturer, lot number, manufacture and expiry dates, and any recall history."
+        title="Read a batch record, not a promise."
+        description="Enter a batch ID to read the record the realm returns: product, manufacturer, lot, dates, quantity and recall history. Public reads need no wallet."
       />
       <Suspense fallback={null}>
         <VerifyBatchRedirect />

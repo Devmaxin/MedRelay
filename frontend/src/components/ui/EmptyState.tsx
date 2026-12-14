@@ -8,34 +8,44 @@ interface EmptyStateProps {
   title: string;
   description?: string;
   action?: { label: string; onClick: () => void };
+  secondary?: React.ReactNode;
   className?: string;
 }
 
-export function EmptyState({ icon, title, description, action, className }: EmptyStateProps) {
+export function EmptyState({ icon, title, description, action, secondary, className }: EmptyStateProps) {
   return (
-    <div className={cn("flex flex-col items-center text-center py-12 px-4", className)}>
-      {icon && <div className="flex-shrink-0 text-mr-text-muted mb-4">{icon}</div>}
-      <h3 className="text-h3 text-mr-text mb-2">{title}</h3>
-      {description && <p className="text-body text-mr-text-muted max-w-xs mx-auto">{description}</p>}
+    <div className={cn("flex flex-col items-center px-6 py-14 text-center", className)}>
+      {icon && (
+        <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-mr-surface-subtle text-mr-text-subtle">
+          {icon}
+        </div>
+      )}
+      <h3 className="text-[15px] font-medium text-mr-text">{title}</h3>
+      {description && (
+        <p className="mt-1.5 max-w-sm text-[13.5px] leading-relaxed text-mr-text-muted">{description}</p>
+      )}
       {action && (
-        <Button onClick={action.onClick} className="mt-4 w-auto">
+        <Button onClick={action.onClick} className="mt-5">
           {action.label}
         </Button>
       )}
+      {secondary && <div className="mt-4">{secondary}</div>}
     </div>
   );
 }
 
-export function EmptyTableState({ title, description, action }: { title: string; description?: string; action?: { label: string; onClick: () => void } }) {
+export function EmptyTableState({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description?: string;
+  action?: { label: string; onClick: () => void };
+}) {
   return (
-    <tr>
-      <td colSpan={99} className="py-12 px-4">
-        <EmptyState
-          title={title}
-          description={description}
-          action={action}
-        />
-      </td>
-    </tr>
+    <div className="table-container">
+      <EmptyState title={title} description={description} action={action} />
+    </div>
   );
 }

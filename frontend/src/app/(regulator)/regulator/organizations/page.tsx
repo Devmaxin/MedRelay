@@ -4,7 +4,7 @@ import { RegulatorOrganizationsScreen } from "@/features/regulator/RegulatorOrga
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Organizations · Regulator · MedRelay",
+  title: "Organizations · Regulator",
   description: "Approve, suspend, and reactivate registered organizations.",
 };
 

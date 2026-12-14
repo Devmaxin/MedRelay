@@ -15,92 +15,89 @@ interface BreadcrumbsProps {
   separator?: React.ReactNode;
 }
 
-export function Breadcrumbs({ items, className, separator = <ChevronRight className="h-4 w-4 flex-shrink-0" /> }: BreadcrumbsProps) {
+export function Breadcrumbs({
+  items,
+  className,
+  separator = <ChevronRight className="h-3 w-3 flex-none" aria-hidden="true" />,
+}: BreadcrumbsProps) {
   return (
-    <nav className={cn("flex items-center gap-1.5 text-sm", className)} aria-label="Breadcrumb">
-      <ol className="flex items-center gap-1.5">
-        {items.map((item, index) => (
-          <li key={index} className="flex items-center gap-1.5">
-            {index > 0 && (
-              <span className="text-mr-text-subtle flex-shrink-0" aria-hidden="true">
-                {separator}
-              </span>
-            )}
-            {item.href ? (
-              <Link
-                href={item.href}
-                className="text-mr-text-muted hover:text-mr-brand transition-colors truncate max-w-[200px]"
-                aria-current={index === items.length - 1 ? "page" : undefined}
-              >
-                {item.label}
-              </Link>
-            ) : (
-              <span
-                className={cn(
-                  "truncate max-w-[200px]",
-                  index === items.length - 1 ? "text-mr-text font-medium" : "text-mr-text-muted"
-                )}
-                aria-current={index === items.length - 1 ? "page" : undefined}
-              >
-                {item.label}
-              </span>
-            )}
-          </li>
-        ))}
+    <nav className={cn("min-w-0", className)} aria-label="Breadcrumb">
+      <ol className="flex min-w-0 items-center gap-1.5">
+        {items.map((item, index) => {
+          const isLast = index === items.length - 1;
+          return (
+            <li key={`${item.href ?? "current"}-${index}`} className="flex min-w-0 items-center gap-1.5">
+              {index > 0 && <span className="flex-none text-mr-border-strong">{separator}</span>}
+              {item.href ? (
+                <Link
+                  href={item.href}
+                  className="truncate text-[12.5px] text-mr-text-muted transition-colors hover:text-mr-text"
+                  aria-current={isLast ? "page" : undefined}
+                >
+                  {item.label}
+                </Link>
+              ) : (
+                <span
+                  className={cn(
+                    "truncate text-[12.5px]",
+                    isLast ? "font-medium text-mr-text" : "text-mr-text-muted"
+                  )}
+                  aria-current={isLast ? "page" : undefined}
+                >
+                  {item.label}
+                </span>
+              )}
+            </li>
+          );
+        })}
       </ol>
     </nav>
   );
 }
 
-export function WorkspaceBreadcrumbs({ currentPath }: { currentPath: string }) {
+function humanize(segment: string): string {
+  const decoded = decodeURIComponent(segment);
+  if (decoded.length > 32) return decoded;
+  const spaced = decoded.replace(/[-_]/g, " ");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+function buildItems(root: { label: string; href: string }, currentPath: string, rootSegment: string) {
   const segments = currentPath.split("/").filter(Boolean);
-  const items: { label: string; href?: string }[] = [
-    { label: "Workspace", href: "/app" },
-  ];
+  const items: BreadcrumbItem[] = [{ label: root.label, href: root.href }];
+  let currentHref = root.href;
 
-  let currentHref = "/app";
-  for (let i = 0; i < segments.length; i++) {
-    if (segments[i] === "app") continue;
-    currentHref += `/${segments[i]}`;
-    items.push({
-      label: segments[i].charAt(0).toUpperCase() + segments[i].slice(1),
-      href: i === segments.length - 1 ? undefined : currentHref,
-    });
-  }
+  segments.forEach((segment, index) => {
+    if (segment === rootSegment) return;
+    currentHref += `/${segment}`;
+    const isLast = index === segments.length - 1;
+    items.push({ label: humanize(segment), href: isLast ? undefined : currentHref });
+  });
 
-  return <Breadcrumbs items={items} />;
+  return items;
+}
+
+export function WorkspaceBreadcrumbs({ currentPath }: { currentPath: string }) {
+  return <Breadcrumbs items={buildItems({ label: "Workspace", href: "/app" }, currentPath, "app")} />;
 }
 
 export function RegulatorBreadcrumbs({ currentPath }: { currentPath: string }) {
-  const segments = currentPath.split("/").filter(Boolean);
-  const items: { label: string; href?: string }[] = [
-    { label: "Regulator", href: "/regulator" },
-  ];
-
-  let currentHref = "/regulator";
-  for (let i = 0; i < segments.length; i++) {
-    if (segments[i] === "regulator") continue;
-    currentHref += `/${segments[i]}`;
-    items.push({
-      label: segments[i].charAt(0).toUpperCase() + segments[i].slice(1),
-      href: i === segments.length - 1 ? undefined : currentHref,
-    });
-  }
-
-  return <Breadcrumbs items={items} />;
+  return (
+    <Breadcrumbs
+      items={buildItems({ label: "Regulator", href: "/regulator" }, currentPath, "regulator")}
+    />
+  );
 }
 
 export function PublicBreadcrumbs({ currentPath }: { currentPath: string }) {
   const segments = currentPath.split("/").filter(Boolean);
-  const items: { label: string; href?: string }[] = [
+  const items: BreadcrumbItem[] = [
+    { label: "Public", href: "/" },
     { label: "Verify", href: "/verify" },
   ];
 
   if (segments[0] === "verify" && segments[1]) {
-    items.push({
-      label: segments[1],
-      href: undefined,
-    });
+    items.push({ label: humanize(segments[1]), href: undefined });
   }
 
   return <Breadcrumbs items={items} />;

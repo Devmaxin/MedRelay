@@ -3,6 +3,17 @@
 import { InputHTMLAttributes, forwardRef, useId } from "react";
 import { cn } from "@/lib/utils/cn";
 
+const labelStyles = "mb-1.5 block text-[12.5px] font-medium text-mr-text";
+const hintStyles = "mt-1.5 text-[12.5px] leading-relaxed text-mr-text-muted";
+const errorStyles = "mt-1.5 text-[12.5px] leading-relaxed text-mr-danger";
+
+const controlStyles =
+  "w-full rounded-lg border border-mr-border bg-mr-surface text-mr-text placeholder:text-mr-text-subtle " +
+  "transition-[border-color,box-shadow] duration-[var(--mr-dur-micro)] " +
+  "focus:border-mr-focus focus:outline-none focus:ring-2 focus:ring-mr-focus/25 " +
+  "disabled:bg-mr-surface-subtle disabled:text-mr-text-muted disabled:cursor-not-allowed " +
+  "aria-invalid:border-mr-danger aria-invalid:focus:ring-mr-danger/25";
+
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   hint?: string;
@@ -16,34 +27,26 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="w-full">
         {label && (
-          <label htmlFor={inputId} className="block text-caption text-mr-text-muted mb-1.5">
+          <label htmlFor={inputId} className={labelStyles}>
             {label}
-            {props.required && <span className="text-mr-danger ml-1" aria-hidden="true">*</span>}
+            {props.required && <span className="ml-1 text-mr-danger" aria-hidden="true">*</span>}
           </label>
         )}
         <input
           id={inputId}
-          className={cn(
-            "w-full h-9 rounded-md border bg-mr-surface text-mr-text placeholder:text-mr-text-subtle",
-            "transition-colors duration-150",
-            "focus:outline-none focus:ring-2 focus:ring-mr-focus focus:border-mr-focus",
-            "disabled:bg-mr-surface-subtle disabled:text-mr-text-muted disabled:cursor-not-allowed",
-            "aria-invalid:focus:ring-mr-danger aria-invalid:border-mr-danger",
-            error && "border-mr-danger focus:ring-mr-danger",
-            className
-          )}
+          className={cn(controlStyles, "h-10 px-3 text-[13.5px]", error && "border-mr-danger", className)}
           ref={ref}
           aria-invalid={error ? "true" : "false"}
           aria-describedby={error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined}
           {...props}
         />
         {error && (
-          <p id={`${inputId}-error`} className="mt-1.5 text-sm text-mr-danger" role="alert">
+          <p id={`${inputId}-error`} className={errorStyles} role="alert">
             {error}
           </p>
         )}
         {hint && !error && (
-          <p id={`${inputId}-hint`} className="mt-1.5 text-sm text-mr-text-muted">
+          <p id={`${inputId}-hint`} className={hintStyles}>
             {hint}
           </p>
         )}
@@ -64,13 +67,14 @@ interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
   ({ className, label, hint, error, characterLimit, id, ...props }, ref) => {
     const textareaId = id || props.name;
+    const count = typeof props.value === "string" ? props.value.length : 0;
 
     return (
       <div className="w-full">
         {label && (
-          <label htmlFor={textareaId} className="block text-caption text-mr-text-muted mb-1.5">
+          <label htmlFor={textareaId} className={labelStyles}>
             {label}
-            {props.required && <span className="text-mr-danger ml-1" aria-hidden="true">*</span>}
+            {props.required && <span className="ml-1 text-mr-danger" aria-hidden="true">*</span>}
           </label>
         )}
         <div className="relative">
@@ -78,12 +82,10 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
             ref={ref}
             id={textareaId}
             className={cn(
-              "w-full rounded-md border bg-mr-surface text-mr-text placeholder:text-mr-text-subtle resize-y",
-              "px-3 py-2.5 text-sm transition-colors duration-150",
-              "focus:outline-none focus:ring-2 focus:ring-mr-focus focus:border-mr-focus",
-              "disabled:bg-mr-surface-subtle disabled:text-mr-text-muted disabled:cursor-not-allowed",
-              "aria-invalid:focus:ring-mr-danger aria-invalid:border-mr-danger",
-              error && "border-mr-danger focus:ring-mr-danger",
+              controlStyles,
+              "min-h-[104px] resize-y px-3 py-2.5 text-[13.5px] leading-relaxed",
+              characterLimit && "pb-7",
+              error && "border-mr-danger",
               className
             )}
             aria-invalid={error ? "true" : "false"}
@@ -91,24 +93,24 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
             {...props}
           />
           {characterLimit && (
-            <div className="absolute bottom-1.5 right-2 text-caption text-mr-text-subtle">
-              {(typeof props.value === "string" ? props.value.length : 0) || 0} / {characterLimit}
+            <div className="pointer-events-none absolute bottom-1.5 right-2.5 text-[11px] tabular-nums text-mr-text-subtle">
+              {count} / {characterLimit}
             </div>
           )}
         </div>
         {error && (
-          <p id={`${textareaId}-error`} className="mt-1.5 text-sm text-mr-danger" role="alert">
+          <p id={`${textareaId}-error`} className={errorStyles} role="alert">
             {error}
           </p>
         )}
         {hint && !error && (
-          <p id={`${textareaId}-hint`} className="mt-1.5 text-sm text-mr-text-muted">
+          <p id={`${textareaId}-hint`} className={hintStyles}>
             {hint}
           </p>
         )}
         {characterLimit && !error && !hint && (
-          <p id={`${textareaId}-count`} className="mt-1.5 text-sm text-mr-text-muted">
-            {(typeof props.value === "string" ? props.value.length : 0) || 0} / {characterLimit} characters
+          <p id={`${textareaId}-count`} className={hintStyles}>
+            {count} / {characterLimit} characters
           </p>
         )}
       </div>
@@ -133,21 +135,18 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     return (
       <div className="w-full">
         {label && (
-          <label htmlFor={selectId} className="block text-caption text-mr-text-muted mb-1.5">
+          <label htmlFor={selectId} className={labelStyles}>
             {label}
-            {props.required && <span className="text-mr-danger ml-1" aria-hidden="true">*</span>}
+            {props.required && <span className="ml-1 text-mr-danger" aria-hidden="true">*</span>}
           </label>
         )}
         <select
           id={selectId}
           className={cn(
-            "w-full h-9 rounded-md border bg-mr-surface text-mr-text",
-            "px-3 py-2 text-sm transition-colors duration-150 appearance-none",
-            "focus:outline-none focus:ring-2 focus:ring-mr-focus focus:border-mr-focus",
-            "disabled:bg-mr-surface-subtle disabled:text-mr-text-muted disabled:cursor-not-allowed",
-            "aria-invalid:focus:ring-mr-danger aria-invalid:border-mr-danger",
-            "bg-[url(\"data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e\")] bg-right-2 bg-center bg-no-repeat pr-10",
-            error && "border-mr-danger focus:ring-mr-danger",
+            controlStyles,
+            "h-10 appearance-none bg-[length:18px_18px] bg-[right_10px_center] bg-no-repeat px-3 pr-10 text-[13.5px]",
+            "bg-[url(\"data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e\")]",
+            error && "border-mr-danger",
             className
           )}
           ref={ref}
@@ -167,12 +166,12 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           ))}
         </select>
         {error && (
-          <p id={`${selectId}-error`} className="mt-1.5 text-sm text-mr-danger" role="alert">
+          <p id={`${selectId}-error`} className={errorStyles} role="alert">
             {error}
           </p>
         )}
         {hint && !error && (
-          <p id={`${selectId}-hint`} className="mt-1.5 text-sm text-mr-text-muted">
+          <p id={`${selectId}-hint`} className={hintStyles}>
             {hint}
           </p>
         )}
@@ -193,23 +192,23 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
     const checkboxId = id || props.name;
 
     return (
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-2.5">
         <input
           type="checkbox"
           id={checkboxId}
           className={cn(
-            "h-4 w-4 rounded border-mr-border-strong",
-            "text-mr-brand-strong focus:ring-2 focus:ring-mr-focus focus:ring-offset-2",
+            "mt-0.5 h-4 w-4 rounded border-mr-border-strong",
+            "text-mr-brand-text focus:ring-2 focus:ring-mr-focus/30 focus:ring-offset-0",
             "disabled:opacity-50 disabled:cursor-not-allowed",
-            "checked:bg-mr-brand-strong checked:border-mr-brand-strong",
+            "checked:border-mr-brand-strong checked:bg-mr-brand-strong",
             className
           )}
           ref={ref}
           {...props}
         />
-        <label htmlFor={checkboxId} className="text-sm text-mr-text cursor-pointer mt-0.5 leading-relaxed">
+        <label htmlFor={checkboxId} className="cursor-pointer text-[13px] leading-relaxed text-mr-text">
           {label}
-          {hint && <span className="text-mr-text-muted ml-1">{hint}</span>}
+          {hint && <span className="ml-1 text-mr-text-muted">{hint}</span>}
         </label>
       </div>
     );
@@ -232,13 +231,13 @@ export function Field({ label, hint, error, required, children }: FieldProps) {
 
   return (
     <div className="w-full">
-      <label htmlFor={id} className="block text-caption text-mr-text-muted mb-1.5">
+      <label htmlFor={id} className={labelStyles}>
         {label}
-        {required && <span className="text-mr-danger ml-1" aria-hidden="true">*</span>}
+        {required && <span className="ml-1 text-mr-danger" aria-hidden="true">*</span>}
       </label>
       <div id={id}>{children}</div>
-      {error && <p className="mt-1.5 text-sm text-mr-danger" role="alert">{error}</p>}
-      {hint && !error && <p className="mt-1.5 text-sm text-mr-text-muted">{hint}</p>}
+      {error && <p className={errorStyles} role="alert">{error}</p>}
+      {hint && !error && <p className={hintStyles}>{hint}</p>}
     </div>
   );
 }

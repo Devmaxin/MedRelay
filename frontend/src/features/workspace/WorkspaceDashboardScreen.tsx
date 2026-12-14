@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { AlertTriangle, ArrowRight, Package, RotateCcw } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Package, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/Table";
 import { Stat } from "@/components/ui/DefinitionList";
+import { PageHeader, SectionHeader } from "@/components/layout/PageHeader";
 import { LoadingPanel, Notice } from "@/features/shared/PageState";
 import { ReadFailure } from "@/features/shared/ReadFailure";
 import { DataAsOf, TraversalNotice } from "@/features/shared/TraversalNotice";
-import { OrganizationStatusBadge, TransferStatusBadge } from "@/features/shared/StatusBadges";
+import { TransferStatusBadge } from "@/features/shared/StatusBadges";
 import { useRealm } from "@/features/shared/useRealm";
 import { useResource } from "@/features/shared/useResource";
 import { useActiveOrg } from "./useActiveOrg";
@@ -45,12 +45,21 @@ export function WorkspaceDashboardScreen() {
   const [now] = useState(() => Date.now());
 
   if (!org) {
-    return <Notice tone="warning" title="No organization identity">The workspace could not resolve your organization.</Notice>;
+    return (
+      <Notice tone="warning" title="No organization identity">
+        The workspace could not resolve your organization.
+      </Notice>
+    );
   }
 
   if (resource.state.kind === "loading") return <LoadingPanel />;
   if (resource.state.kind === "error") {
-    return <ReadFailure result={{ status: "rpc_error", message: resource.state.message }} onRetry={resource.reload} />;
+    return (
+      <ReadFailure
+        result={{ status: "rpc_error", message: resource.state.message }}
+        onRetry={resource.reload}
+      />
+    );
   }
 
   const { inventory, transfers, organizations, generatedAt } = resource.state.data;
@@ -79,142 +88,252 @@ export function WorkspaceDashboardScreen() {
     .slice(0, 5);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="text-caption text-mr-brand-strong">Organization workspace</p>
-          <h1 className="mt-1 text-h1 text-mr-text">{org.name}</h1>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Badge tone="brand">{org.type}</Badge>
-            <OrganizationStatusBadge status={org.status} />
-            <span className="font-mono text-xs text-mr-text-muted">{shortenAddress(org.wallet)}</span>
-            <span className="font-mono text-xs text-mr-text-muted">{org.id}</span>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/app/transfers/new" className="inline-flex h-9 items-center rounded-md bg-mr-brand-strong px-4 text-sm font-medium text-white hover:bg-mr-brand-hover">
-            New transfer
-          </Link>
-          <Link href="/app/inventory" className="inline-flex h-9 items-center rounded-md border border-mr-border bg-mr-surface px-4 text-sm font-medium text-mr-text hover:bg-mr-surface-subtle">
-            Inventory
-          </Link>
-        </div>
-      </div>
+    <div className="space-y-9">
+      <PageHeader
+        title={org.name}
+        description="Recorded custody, open transfers, and the batches your organization currently holds."
+        badges={[
+          { label: org.type, tone: "neutral" },
+          {
+            label: org.status,
+            tone:
+              org.status === "Active" ? "success" : org.status === "Pending" ? "warning" : "danger",
+          },
+        ]}
+        metadata={[
+          { label: "Wallet", value: shortenAddress(org.wallet) },
+          { label: "Org ID", value: org.id },
+        ]}
+        actions={
+          <>
+            <Link
+              href="/app/inventory"
+              className="inline-flex h-9 items-center rounded-md border border-mr-border bg-mr-surface px-4 text-[13px] font-medium text-mr-text transition-colors hover:border-mr-border-strong hover:bg-mr-surface-subtle"
+            >
+              Inventory
+            </Link>
+            <Link
+              href="/app/transfers/new"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md bg-mr-text px-4 text-[13px] font-medium text-mr-text-inverse transition-opacity hover:opacity-90"
+            >
+              New transfer
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </>
+        }
+      />
 
       {recalledHeld > 0 ? (
-        <Notice tone="danger" title={`${recalledHeld} held batch${recalledHeld === 1 ? " is" : "es are"} under active recall`}>
+        <Notice
+          tone="danger"
+          title={`${recalledHeld} held batch${recalledHeld === 1 ? " is" : "es are"} under active recall`}
+        >
           New transfers and acceptances are blocked for recalled batches.{" "}
-          <Link href="/app/recalls" className="font-medium underline">Open recalls</Link>
+          <Link href="/app/recalls" className="font-medium underline">
+            Open recalls
+          </Link>
         </Notice>
       ) : null}
 
-      <DataAsOf at={generatedAt} onRefresh={resource.reload} />
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Available units" value={available.toLocaleString("en-US")} icon={<Package aria-hidden className="size-4" />} />
-        <Stat label="Reserved units" value={reserved.toLocaleString("en-US")} icon={<Package aria-hidden className="size-4" />} />
-        <Stat label="Units in custody" value={(available + reserved).toLocaleString("en-US")} qualifier="Available + reserved, from recorded inventory" />
-        <Stat label="Pending transfers" value={pending.toLocaleString("en-US")} icon={<RotateCcw aria-hidden className="size-4" />} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="grid w-full gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat label="Available units" value={available.toLocaleString("en-US")} icon={<Package />} />
+          <Stat label="Reserved units" value={reserved.toLocaleString("en-US")} icon={<Package />} />
+          <Stat
+            label="In custody"
+            value={(available + reserved).toLocaleString("en-US")}
+            qualifier="Available + reserved"
+          />
+          <Stat label="Pending transfers" value={pending.toLocaleString("en-US")} />
+        </div>
       </div>
 
       {inventory.report.complete ? null : <TraversalNotice report={inventory.report} />}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Batches in custody</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <p className="text-caption text-mr-text-muted">Held batches</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums text-mr-text">{inCustody.length}</p>
-            <p className="mt-1 text-xs text-mr-text-muted">Positions with available + reserved &gt; 0.</p>
+      <section aria-labelledby="custody">
+        <SectionHeader
+          title="Batches in custody"
+          description="Derived from recorded inventory positions, not a network-wide quantity."
+          actions={
+            <Link
+              href="/app/inventory"
+              className="inline-flex items-center gap-1 text-[12.5px] font-medium text-mr-text-muted transition-colors hover:text-mr-text"
+            >
+              All inventory
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          }
+        />
+        <dl className="grid grid-cols-1 divide-y divide-mr-border rounded-lg bg-mr-surface px-5 ring-1 ring-mr-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <div className="flex items-baseline justify-between gap-3 py-4 sm:block sm:py-5 sm:pr-6">
+            <dt className="text-[12px] text-mr-text-muted">Held batches</dt>
+            <dd className="font-display text-[26px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-mr-text sm:mt-1.5">
+              {inCustody.length}
+            </dd>
+            <p className="hidden text-[12px] text-mr-text-subtle sm:mt-1 sm:block">
+              Positions with available + reserved &gt; 0
+            </p>
           </div>
-          <div>
-            <p className="text-caption text-mr-text-muted">Expiring within 90 days</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums text-mr-text">{expiringSoon}</p>
-            <p className="mt-1 text-xs text-mr-text-muted">UI derivation from recorded expiry dates.</p>
+          <div className="flex items-baseline justify-between gap-3 py-4 sm:block sm:py-5 sm:px-6">
+            <dt className="text-[12px] text-mr-text-muted">Expiring within 90 days</dt>
+            <dd className="font-display text-[26px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-mr-text sm:mt-1.5">
+              {expiringSoon}
+            </dd>
+            <p className="hidden text-[12px] text-mr-text-subtle sm:mt-1 sm:block">
+              Derived from recorded expiry dates
+            </p>
           </div>
-          <div>
-            <p className="text-caption text-mr-text-muted">Under active recall</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums text-mr-text">{recalledHeld}</p>
-            <p className="mt-1 text-xs text-mr-text-muted">From the batch record&apos;s recalled flag.</p>
+          <div className="flex items-baseline justify-between gap-3 py-4 sm:block sm:py-5 sm:pl-6">
+            <dt className="text-[12px] text-mr-text-muted">Under active recall</dt>
+            <dd className="font-display text-[26px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-mr-text sm:mt-1.5">
+              {recalledHeld}
+            </dd>
+            <p className="hidden text-[12px] text-mr-text-subtle sm:mt-1 sm:block">
+              From each batch&apos;s recall flag
+            </p>
           </div>
-        </CardContent>
-      </Card>
+        </dl>
+      </section>
 
-      <Card>
-        <CardHeader className="flex items-center justify-between">
-          <CardTitle>Recent transfers</CardTitle>
-          <Link href="/app/transfers" className="inline-flex items-center gap-1 text-sm font-medium text-mr-brand hover:underline">
-            View all <ArrowRight aria-hidden className="size-3.5" />
-          </Link>
-        </CardHeader>
-        <CardContent>
-          {transfers.status === "not_found" ? (
-            <p className="text-sm text-mr-text-muted">No transfers yet.</p>
-          ) : transfers.status !== "ok" ? (
-            <ReadFailure result={transfers} onRetry={resource.reload} />
-          ) : (
-            <DataTable<Transfer>
-              columns={[
-                {
-                  key: "direction",
-                  header: "Direction",
-                  render: (transfer) => (
-                    <Badge tone={transfer.senderId === org.id ? "neutral" : "info"}>
-                      {transfer.senderId === org.id ? "Outgoing" : "Incoming"}
-                    </Badge>
-                  ),
+      <section aria-labelledby="recent">
+        <SectionHeader
+          title="Recent transfers"
+          description="Newest first, from the transfers this organization sent or received."
+          actions={
+            <Link
+              href="/app/transfers"
+              className="inline-flex items-center gap-1 text-[12.5px] font-medium text-mr-text-muted transition-colors hover:text-mr-text"
+            >
+              View all
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          }
+        />
+        {transfers.status === "not_found" ? (
+          <div className="rounded-lg border border-dashed border-mr-border px-5 py-10 text-center">
+            <p className="text-[13.5px] font-medium text-mr-text">No transfers yet.</p>
+            <p className="mx-auto mt-1 max-w-sm text-[12.5px] text-mr-text-muted">
+              Transfers appear here once your organization sends or receives custody.
+            </p>
+          </div>
+        ) : transfers.status !== "ok" ? (
+          <ReadFailure result={transfers} onRetry={resource.reload} />
+        ) : (
+          <DataTable<Transfer>
+            columns={[
+              {
+                key: "direction",
+                header: "Direction",
+                render: (transfer) => (
+                  <Badge tone={transfer.senderId === org.id ? "neutral" : "info"}>
+                    {transfer.senderId === org.id ? "Outgoing" : "Incoming"}
+                  </Badge>
+                ),
+              },
+              {
+                key: "id",
+                header: "Transfer",
+                render: (transfer) => (
+                  <Link
+                    href={`/app/transfers/${encodeURIComponent(transfer.id)}`}
+                    className="font-mono text-[12px] text-mr-text underline-offset-4 hover:underline"
+                  >
+                    {transfer.id}
+                  </Link>
+                ),
+              },
+              {
+                key: "batch",
+                header: "Batch",
+                render: (transfer) => <span className="font-mono text-[12px]">{transfer.batchId}</span>,
+              },
+              {
+                key: "counterparty",
+                header: "Counterparty",
+                render: (transfer) => {
+                  const otherId =
+                    transfer.senderId === org.id ? transfer.recipientId : transfer.senderId;
+                  return nameById.get(otherId)?.name ?? otherId;
                 },
-                {
-                  key: "id",
-                  header: "Transfer",
-                  render: (transfer) => (
-                    <Link href={`/app/transfers/${encodeURIComponent(transfer.id)}`} className="font-mono text-xs text-mr-brand hover:underline">
-                      {transfer.id}
-                    </Link>
-                  ),
-                },
-                { key: "batch", header: "Batch", render: (transfer) => <span className="font-mono text-xs">{transfer.batchId}</span> },
-                {
-                  key: "counterparty",
-                  header: "Counterparty",
-                  render: (transfer) => {
-                    const otherId = transfer.senderId === org.id ? transfer.recipientId : transfer.senderId;
-                    return nameById.get(otherId)?.name ?? otherId;
-                  },
-                },
-                { key: "quantity", header: "Quantity", align: "right", render: (transfer) => transfer.quantity.toLocaleString("en-US") },
-                { key: "status", header: "Status", render: (transfer) => <TransferStatusBadge status={transfer.status} /> },
-                { key: "initiated", header: "Initiated", render: (transfer) => <span className="whitespace-nowrap">{formatTimestamp(transfer.initiatedAt)}</span> },
-              ]}
-              data={recent}
-              keyExtractor={(transfer) => transfer.id}
-              emptyTitle="No transfers yet."
-              emptyDescription="Transfers appear here once your organization sends or receives custody."
-            />
-          )}
-        </CardContent>
-      </Card>
+              },
+              {
+                key: "quantity",
+                header: "Quantity",
+                align: "right",
+                render: (transfer) => transfer.quantity.toLocaleString("en-US"),
+              },
+              {
+                key: "status",
+                header: "Status",
+                render: (transfer) => <TransferStatusBadge status={transfer.status} />,
+              },
+              {
+                key: "initiated",
+                header: "Initiated",
+                render: (transfer) => (
+                  <span className="whitespace-nowrap">{formatTimestamp(transfer.initiatedAt)}</span>
+                ),
+              },
+            ]}
+            data={recent}
+            keyExtractor={(transfer) => transfer.id}
+            emptyTitle="No transfers yet."
+            emptyDescription="Transfers appear here once your organization sends or receives custody."
+          />
+        )}
+      </section>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <QuickLink href="/app/recalls" icon={<AlertTriangle aria-hidden className="size-4" />} title="Recalls" body="Review recalls affecting your batches." />
-        <QuickLink href="/app/inventory" icon={<Package aria-hidden className="size-4" />} title="Inventory" body="See recorded custody by batch." />
-        <QuickLink href="/app/transfers/new" icon={<RotateCcw aria-hidden className="size-4" />} title="New transfer" body="Reserve units and offer them to an active organization." />
-      </div>
+      <nav aria-label="Workspace shortcuts" className="border-t border-mr-border pt-6">
+        <ul className="grid gap-1 sm:grid-cols-3">
+          {[
+            {
+              href: "/app/recalls",
+              icon: TriangleAlert,
+              title: "Recalls",
+              body: "Review recalls affecting your batches.",
+            },
+            {
+              href: "/app/inventory",
+              icon: Package,
+              title: "Inventory",
+              body: "See recorded custody by batch.",
+            },
+            {
+              href: "/app/transfers/new",
+              icon: ArrowRight,
+              title: "New transfer",
+              body: "Reserve units and offer them to an approved organization.",
+            },
+          ].map((link) => {
+            const Icon = link.icon;
+            return (
+              <li key={link.href}>
+                <Link
+                  href={link.href}
+                  className="group flex items-start gap-3 rounded-md px-2 py-3 transition-colors hover:bg-mr-surface-subtle"
+                >
+                  <Icon className="mt-0.5 h-4 w-4 flex-none text-mr-text-subtle" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-1 text-[13px] font-medium text-mr-text">
+                      {link.title}
+                      <ArrowUpRight
+                        className="h-3 w-3 text-mr-text-subtle opacity-0 transition-opacity group-hover:opacity-100"
+                        aria-hidden="true"
+                      />
+                    </span>
+                    <span className="mt-0.5 block text-[12px] leading-relaxed text-mr-text-muted">
+                      {link.body}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      <DataAsOf at={generatedAt} onRefresh={resource.reload} />
     </div>
-  );
-}
-
-function QuickLink({ href, icon, title, body }: { href: string; icon: React.ReactNode; title: string; body: string }) {
-  return (
-    <Link href={href} className="panel block p-4 hover:bg-mr-surface-subtle">
-      <div className="flex items-center gap-2 text-mr-text">
-        {icon}
-        <p className="font-medium">{title}</p>
-      </div>
-      <p className="mt-1 text-sm text-mr-text-muted">{body}</p>
-    </Link>
   );
 }
 

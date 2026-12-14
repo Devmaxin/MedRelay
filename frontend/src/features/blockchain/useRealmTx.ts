@@ -216,7 +216,7 @@ export function useRealmTx<T>(options: UseRealmTxOptions<T>): UseRealmTx<T> {
     optionsRef.current.onConfirmed?.(confirmed);
     inFlight.current = false;
     return confirmed;
-  }, [config.rpcUrl, reader, state, wallet.account, wallet.network]);
+  }, [config.rpcUrl, reader, wallet.account, wallet.network]);
 
   return { state, busy, blocker, submit, reset, reader };
 }

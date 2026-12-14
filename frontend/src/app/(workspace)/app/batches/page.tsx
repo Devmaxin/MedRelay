@@ -8,7 +8,7 @@ interface PageProps {
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Batches · MedRelay",
+  title: "Batches",
   description: "Batches registered across your organization's products.",
 };
 

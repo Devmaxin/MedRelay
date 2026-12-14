@@ -4,7 +4,7 @@ import { InventoryScreen } from "@/features/workspace/InventoryScreen";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Inventory · MedRelay",
+  title: "Inventory",
   description: "Recorded custody by batch for your organization.",
 };
 

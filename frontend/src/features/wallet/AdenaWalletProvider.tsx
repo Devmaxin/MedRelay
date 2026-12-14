@@ -47,10 +47,12 @@ const APP_NAME = "MedRelay";
  * but a late injection (or one after a browser restart) is real enough to poll
  * for: reading a property is free, and it lets the UI recover without a reload.
  */
-const AVAILABILITY_POLL_MS = 700;
+const AVAILABILITY_POLL_MS = 300;
 const noProviderOnServer = () => false;
 
 function subscribeToAvailability(onChange: () => void): () => void {
+  // Immediate check on subscribe, then poll
+  onChange();
   const timer = setInterval(onChange, AVAILABILITY_POLL_MS);
   return () => clearInterval(timer);
 }
@@ -115,10 +117,13 @@ export function AdenaWalletProvider({ chainId, children }: { chainId: string; ch
     setPhase("idle");
   }, []);
 
-  // Restore an already-whitelisted session: `GetAccount` needs no popup and
-  // answers Error 1000 when this domain has not been approved.
+  // Immediate client-side check on mount to catch already-connected wallets
+  // without waiting for the first poll. Runs once after hydration.
   useEffect(() => {
-    if (!available) return;
+    if (typeof window === "undefined") return;
+    const provider = getAdenaProvider();
+    if (!provider) return;
+
     let cancelled = false;
     fetchAccount()
       .then((restored) => {
@@ -131,7 +136,30 @@ export function AdenaWalletProvider({ chainId, children }: { chainId: string; ch
         if (cancelled) return;
         // 1000 / 2000 simply mean "not connected yet"; anything else would be
         // noise shown before the user has asked to connect.
-        if (failure instanceof AdenaError && failure.kind === "rejected") return;
+        if (failure instanceof AdenaError && (failure.kind === "rejected" || failure.kind === "not_connected")) return;
+        setPhase("idle");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Restore an already-whitelisted session when the provider becomes available
+  // (e.g., late injection after browser restart). `GetAccount` needs no popup
+  // and answers Error 1000 when this domain has not been approved.
+  useEffect(() => {
+    if (!available) return;
+    let cancelled = false;
+    fetchAccount()
+      .then((restored) => {
+        if (!cancelled) {
+          setAccount(restored);
+          setPhase("connected");
+        }
+      })
+      .catch((failure: unknown) => {
+        if (cancelled) return;
+        if (failure instanceof AdenaError && (failure.kind === "rejected" || failure.kind === "not_connected")) return;
         setPhase("idle");
       });
     return () => {
@@ -143,6 +171,7 @@ export function AdenaWalletProvider({ chainId, children }: { chainId: string; ch
   // re-read rather than trusting the callback's single string. `network` is not
   // passed to the callback (it reports a network name), so the chain ID on the
   // refreshed account is what the guard compares.
+  // Subscribe as early as possible once the provider is available.
   useEffect(() => {
     if (!available) return;
 

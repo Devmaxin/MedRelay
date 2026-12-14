@@ -11,13 +11,19 @@ import { RegulatorSidebar } from "@/components/layout/RegulatorSidebar";
 import { MobileNav } from "@/components/layout/MobileNav";
 import { Topbar } from "@/components/layout/Topbar";
 import { RegulatorBreadcrumbs } from "@/components/layout/Breadcrumbs";
+import { useSidebarCollapsed } from "@/hooks/useSidebarCollapsed";
+import { cn } from "@/lib/utils/cn";
 
 export default function RegulatorLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const wallet = useAdenaWallet();
   const { role, phase, refresh } = useRole();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [collapsed, setCollapsed] = useSidebarCollapsed();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  function toggleCollapsed() {
+    setCollapsed(!collapsed);
+  }
 
   const isRegulator = phase === "resolved" && role.kind === "regulator";
 
@@ -33,18 +39,25 @@ export default function RegulatorLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="min-h-screen bg-mr-canvas flex">
-      <RegulatorSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+    <div className="min-h-dvh bg-mr-canvas">
+      <RegulatorSidebar collapsed={collapsed} onToggleCollapsed={toggleCollapsed} />
       <MobileNav isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} type="regulator" />
-      <div className="flex-1 min-h-screen lg:ml-[248px] transition-all duration-200">
+      <div
+        className={cn(
+          "flex min-h-dvh flex-col transition-[padding] duration-[var(--mr-dur-page)] ease-[var(--mr-ease-out)]",
+          collapsed ? "lg:pl-[76px]" : "lg:pl-[264px]"
+        )}
+      >
         <Topbar
           title="Regulator console"
           breadcrumbs={<RegulatorBreadcrumbs currentPath={pathname} />}
-          onMenuClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          onMenuClick={() => setMobileMenuOpen((open) => !open)}
           isMobileMenuOpen={mobileMenuOpen}
+          collapsed={collapsed}
+          onToggleCollapsed={toggleCollapsed}
         />
-        <main className="mx-auto max-w-workspace-content px-4 sm:px-6 py-6">
-          {children}
+        <main id="main-content" className="flex-1">
+          <div className="container-workspace-content py-7 sm:py-9">{children}</div>
         </main>
       </div>
     </div>
@@ -64,7 +77,7 @@ function GateIcon({ tone = "neutral", children }: { tone?: "neutral" | "warning"
     tone === "warning"
       ? "bg-mr-warning-soft text-mr-warning"
       : tone === "brand"
-        ? "bg-mr-brand-soft text-mr-brand-strong"
+        ? "bg-mr-brand-soft text-mr-brand-text"
         : "bg-mr-surface-subtle text-mr-text-muted";
   return (
     <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-5 ${toneClass}`}>

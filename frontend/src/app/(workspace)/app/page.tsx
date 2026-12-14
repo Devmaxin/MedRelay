@@ -5,7 +5,7 @@ import { WorkspaceDashboardScreen } from "@/features/workspace/WorkspaceDashboar
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Workspace overview · MedRelay",
+  title: "Workspace overview",
   description: "Organization workspace overview: custody, transfers, and recalls.",
 };
 

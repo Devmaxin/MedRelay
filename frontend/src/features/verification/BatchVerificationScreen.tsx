@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Loader2, Search, SearchX } from "lucide-react";
+import { cn } from "@/lib/utils/cn";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { useRealm } from "@/features/shared/useRealm";
 import { LoadingPanel, Notice } from "@/features/shared/PageState";
 import { ReadFailure, NotFoundPanel } from "@/features/shared/ReadFailure";
@@ -58,43 +58,74 @@ export function BatchVerificationScreen({
     void verify(batchId);
   }
 
+  const compact = Boolean(initialBatchId);
+
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>{initialBatchId ? "Verify another batch" : "Verify a batch"}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={onSubmit} className="flex flex-col gap-3 sm:flex-row">
-            <Input
+    <div className="space-y-9">
+      <form
+        onSubmit={onSubmit}
+        className="rounded-xl border border-mr-border bg-mr-surface px-5 py-5 sm:px-6"
+        aria-label="Batch lookup"
+      >
+        <label htmlFor="batch-lookup" className="text-caption text-mr-text-subtle">
+          Batch ID
+        </label>
+        <div className="mt-2.5 flex flex-col gap-2.5 sm:flex-row">
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-mr-text-subtle"
+              aria-hidden="true"
+            />
+            <input
+              id="batch-lookup"
               name="batchId"
               value={batchId}
               onChange={(event) => setBatchId(event.target.value)}
-              placeholder="Batch ID, e.g. batch-amx-001"
-              aria-label="Batch ID"
+              placeholder="demo-batch-001"
               autoComplete="off"
               spellCheck={false}
-            />
-            <Button type="submit" disabled={phase.kind === "loading" || batchId.trim().length === 0}>
-              {phase.kind === "loading" ? (
-                <Loader2 aria-hidden className="size-4 animate-spin" />
-              ) : (
-                <Search aria-hidden className="size-4" />
+              className={cn(
+                "w-full rounded-lg border border-mr-border bg-mr-canvas/40 pl-10 pr-3 font-mono text-mr-text",
+                "placeholder:text-mr-text-subtle focus:border-mr-focus focus:outline-none focus:ring-2 focus:ring-mr-focus/25",
+                compact ? "h-10 text-[13px]" : "h-12 text-[14px]"
               )}
-              Verify
-            </Button>
-          </form>
-          <p className="mt-3 text-xs text-mr-text-muted">
-            Reads <code className="font-mono">GetBatchVerification</code> from{" "}
-            <code className="font-mono">{config.chainId}</code> at{" "}
-            <code className="font-mono break-all">{config.rpcUrl}</code>. No wallet needed.
-          </p>
-        </CardContent>
-      </Card>
+            />
+          </div>
+          <Button
+            type="submit"
+            size={compact ? "md" : "lg"}
+            disabled={phase.kind === "loading" || batchId.trim().length === 0}
+            className={compact ? "h-10" : "h-12 px-6"}
+          >
+            {phase.kind === "loading" ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Search className="h-4 w-4" aria-hidden="true" />
+            )}
+            Verify
+          </Button>
+        </div>
+        <p className="mt-3 text-[12px] leading-relaxed text-mr-text-subtle">
+          Reads <span className="font-mono text-mr-text-muted">GetBatchVerification</span> from{" "}
+          <span className="font-mono text-mr-text-muted">{config.chainId}</span> at{" "}
+          <span className="font-mono text-mr-text-muted break-all">{config.rpcUrl}</span>. No wallet
+          needed.
+        </p>
+      </form>
 
       {phase.kind === "loading" ? <LoadingPanel label={`Querying the ledger for ${phase.batchId}…`} /> : null}
 
       {phase.kind === "result" ? <ResultView phase={phase} onRetry={() => void verify(phase.batchId)} /> : null}
+
+      {phase.kind === "idle" ? (
+        <div className="rounded-xl border border-dashed border-mr-border px-6 py-12 text-center">
+          <p className="text-[14px] font-medium text-mr-text">Nothing read yet.</p>
+          <p className="mx-auto mt-1.5 max-w-md text-[13px] leading-relaxed text-mr-text-muted">
+            Enter a batch ID above to read its public record. The lookup performs one realm read and
+            needs no account.
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -128,7 +159,7 @@ function ResultView({
   const product = details.product && details.product.status === "ok" ? details.product.value : null;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {!batch || details.product?.status !== "ok" ? (
         <Notice tone="warning" title="Some supplementary reads were unavailable">
           The public verification record is complete.{" "}
@@ -141,13 +172,16 @@ function ResultView({
         </Notice>
       ) : null}
       <BatchVerificationReport record={verification.value} batch={batch} product={product} />
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-2.5 border-t border-mr-border pt-6">
         <Button variant="secondary" size="sm" onClick={onRetry}>
-          <SearchX aria-hidden className="size-4" /> Verify another batch
+          <SearchX className="h-4 w-4" aria-hidden="true" /> Verify another batch
         </Button>
-        <a href="/recalls" className="inline-flex h-8 items-center rounded-md border border-mr-border px-3 text-sm font-medium text-mr-text hover:bg-mr-surface-subtle">
+        <Link
+          href="/recalls"
+          className="inline-flex h-8 items-center rounded-md px-3 text-[12.5px] font-medium text-mr-text-muted transition-colors hover:bg-mr-surface-subtle hover:text-mr-text"
+        >
           Recall lookup
-        </a>
+        </Link>
       </div>
     </div>
   );

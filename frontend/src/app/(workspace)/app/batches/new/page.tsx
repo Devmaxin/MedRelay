@@ -4,7 +4,7 @@ import { NewBatchScreen } from "@/features/workspace/NewBatchScreen";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Register batch · MedRelay",
+  title: "Register batch",
   description: "Register a batch and seed its initial inventory.",
 };
 

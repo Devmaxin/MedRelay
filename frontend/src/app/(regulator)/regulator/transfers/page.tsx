@@ -4,7 +4,7 @@ import { RegulatorTransfersScreen } from "@/features/regulator/RegulatorTransfer
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Transfers · Regulator · MedRelay",
+  title: "Transfers · Regulator",
   description: "Derived transfer oversight assembled from every organization's transfer list.",
 };
 

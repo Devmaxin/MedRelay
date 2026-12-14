@@ -1,191 +1,145 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
-import { Menu, X, ShieldCheck } from "lucide-react";
-import { useAdenaWallet } from "@/features/wallet/useAdenaWallet";
-import { useRole } from "@/features/wallet/RoleProvider";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { useState } from "react";
+import { Logo } from "./Logo";
+import { WalletStatus } from "./WalletStatus";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
+
+const navigation = [
+  { href: "/verify", label: "Verify a batch" },
+  { href: "/recalls", label: "Recall lookup" },
+  { href: "/how-it-works", label: "How it works" },
+  { href: "/about", label: "About" },
+];
 
 export function PublicHeader() {
   const pathname = usePathname();
-  const wallet = useAdenaWallet();
-  const { role, phase } = useRole();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
-  const isRegulator = role.kind === "regulator";
-  const isOrganization = role.kind === "organization";
-  const isResolving = phase === "resolving";
-
-  const navigation = [
-    { href: "/verify", label: "Verify a batch" },
-    { href: "/recalls", label: "Recall lookup" },
-    { href: "/how-it-works", label: "How it works" },
-    { href: "/about", label: "About" },
-  ];
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const original = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setMobileOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = original;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [mobileOpen]);
 
   return (
-    <header className="border-b border-mr-border bg-mr-surface sticky top-0 z-40">
-      <div className="mx-auto max-w-public-content px-4 sm:px-6 h-16 flex items-center justify-between">
-        <div className="flex items-center gap-8">
-          <Link href="/" className="flex items-center gap-2" aria-label="MedRelay home">
-            <ShieldCheck className="h-6 w-6 text-mr-brand-strong" aria-hidden="true" />
-            <span className="text-h3 font-semibold text-mr-text hidden sm:block">MedRelay</span>
-          </Link>
+    <header className="sticky top-0 z-40 border-b border-mr-border bg-mr-canvas/85 backdrop-blur-md">
+      <div className="container-public-content flex h-[72px] items-center justify-between gap-6">
+        <div className="flex items-center gap-9">
+          <Logo />
 
-          <nav className="hidden md:flex items-center gap-6" aria-label="Main navigation">
-            {navigation.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "text-sm font-medium transition-colors",
-                  pathname === item.href
-                    ? "text-mr-brand-strong"
-                    : "text-mr-text-muted hover:text-mr-brand"
-                )}
-              >
-                {item.label}
-              </Link>
-            ))}
+          <nav className="hidden items-center gap-7 md:flex" aria-label="Main navigation">
+            {navigation.map((item) => {
+              const active =
+                pathname === item.href ||
+                (item.href !== "/" && pathname.startsWith(`${item.href}/`));
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "relative py-1 text-[13.5px] font-medium transition-colors duration-[var(--mr-dur-micro)]",
+                    active ? "text-mr-text" : "text-mr-text-muted hover:text-mr-text"
+                  )}
+                >
+                  {item.label}
+                  <span
+                    className={cn(
+                      "absolute -bottom-0.5 left-0 h-px w-full bg-mr-text transition-opacity duration-[var(--mr-dur-control)]",
+                      active ? "opacity-100" : "opacity-0"
+                    )}
+                    aria-hidden="true"
+                  />
+                </Link>
+              );
+            })}
           </nav>
         </div>
 
-        <div className="flex items-center gap-4">
-          {/* Wallet status badge */}
-          {(wallet.available && wallet.phase === "connected" && wallet.account) && (
-            <div className="hidden sm:flex items-center gap-2">
-              <Badge
-                tone={wallet.network.kind === "match" ? "success" : "warning"}
-                icon={wallet.network.kind === "match" ? <span className="h-3 w-3">✓</span> : <span className="h-3 w-3">⚠</span>}
-              >
-                {wallet.network.kind === "match" ? "onyx-1" : "Wrong network"}
-              </Badge>
-              {wallet.account && (
-                <span className="font-mono text-xs text-mr-text-muted hidden lg:inline">
-                  {wallet.account.address.slice(0, 6)}…{wallet.account.address.slice(-4)}
-                </span>
-              )}
-            </div>
-          )}
-
-          {/* Role-based workspace link */}
-          {(isOrganization || isRegulator) && !isResolving && (
-            <Link
-              href={isRegulator ? "/regulator" : "/app"}
-              className="hidden sm:inline-flex items-center gap-2 text-sm font-medium text-mr-brand hover:underline"
-            >
-              {isRegulator ? "Open regulator console" : "Open workspace"}
-            </Link>
-          )}
-
-          {/* Resolving indicator */}
-          {isResolving && (
-            <div className="flex items-center gap-2 text-sm text-mr-text-muted">
-              <svg className="animate-spin h-4 w-4 text-mr-brand" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-              </svg>
-              Resolving identity…
-            </div>
-          )}
-
-          {/* Mobile menu button */}
-          <button
-            className="md:hidden p-2 rounded-md text-mr-text-muted hover:text-mr-text hover:bg-mr-surface-subtle transition-colors"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-            aria-expanded={mobileMenuOpen}
-          >
-            {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-          </button>
-
-          {/* Wallet button for desktop */}
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
           <div className="hidden sm:block">
-            <WalletButton />
+            <WalletStatus />
           </div>
+          <button
+            type="button"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md text-mr-text-muted hover:bg-mr-surface-subtle hover:text-mr-text md:hidden"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Open menu"
+            aria-expanded={mobileOpen}
+          >
+            <Menu className="h-5 w-5" aria-hidden="true" />
+          </button>
         </div>
       </div>
 
-      {/* Mobile menu */}
-      {mobileMenuOpen && (
-        <div className="md:hidden border-t border-mr-border py-4">
-          <nav className="flex flex-col gap-2">
-            {navigation.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "px-3 py-2 rounded-md text-sm font-medium",
-                  pathname === item.href
-                    ? "bg-mr-brand-soft text-mr-brand-strong"
-                    : "text-mr-text-muted hover:bg-mr-surface-subtle hover:text-mr-brand"
-                )}
-                onClick={() => setMobileMenuOpen(false)}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <div
+            className="absolute inset-0 bg-mr-overlay animate-fade-in"
+            onClick={() => setMobileOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="absolute inset-x-0 top-0 border-b border-mr-border bg-mr-canvas p-5 shadow-[var(--shadow-popover)] animate-fade-up">
+            <div className="flex items-center justify-between">
+              <Logo onNavigate={() => setMobileOpen(false)} />
+              <button
+                type="button"
+                onClick={() => setMobileOpen(false)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-md text-mr-text-muted hover:bg-mr-surface-subtle hover:text-mr-text"
+                aria-label="Close menu"
               >
-                {item.label}
-              </Link>
-            ))}
-            <div className="pt-4 border-t border-mr-border">
-              <WalletButton />
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
             </div>
-            {(isOrganization || isRegulator) && !isResolving && (
+
+            <nav className="mt-6 flex flex-col" aria-label="Mobile navigation">
+              {navigation.map((item) => {
+                const active =
+                  pathname === item.href ||
+                  (item.href !== "/" && pathname.startsWith(`${item.href}/`));
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className={cn(
+                      "border-b border-mr-border py-3.5 text-[15px] font-medium",
+                      active ? "text-mr-text" : "text-mr-text-muted"
+                    )}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <div className="mt-5 flex items-center justify-between gap-3">
+              <WalletStatus />
               <Link
-                href={isRegulator ? "/regulator" : "/app"}
-                className="block px-3 py-2 text-sm font-medium text-mr-brand hover:underline"
-                onClick={() => setMobileMenuOpen(false)}
+                href="/how-it-works"
+                onClick={() => setMobileOpen(false)}
+                className="text-[13px] font-medium text-mr-text-muted"
               >
-                {isRegulator ? "Open regulator console" : "Open workspace"}
+                Lifecycle
               </Link>
-            )}
-          </nav>
+            </div>
+          </div>
         </div>
       )}
     </header>
-  );
-}
-
-function WalletButton() {
-  const wallet = useAdenaWallet();
-
-  if (!wallet.available) {
-    return (
-      <div className="flex items-center gap-2 text-xs text-mr-text-muted">
-        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2h12a2 2 0 002-2v-6a2 2 0 00-2-2H6z" />
-        </svg>
-        <span>Adena not detected</span>
-      </div>
-    );
-  }
-
-  if (wallet.phase !== "connected" || !wallet.account) {
-    return (
-      <Button variant="secondary" onClick={() => void wallet.connect()}>
-        {wallet.phase === "connecting" ? "Connecting…" : "Connect Adena"}
-      </Button>
-    );
-  }
-
-  const mismatch = wallet.network.kind !== "match";
-
-  return (
-    <div className="flex items-center gap-2">
-      <Badge tone={mismatch ? "warning" : "neutral"}>
-        {mismatch ? <span className="h-3 w-3">⚠</span> : null}
-        {wallet.account?.chainId || "unknown chain"}
-      </Badge>
-      <span className="font-mono text-xs text-mr-text-muted" title={wallet.account.address}>
-        {wallet.account.address.slice(0, 6)}…{wallet.account.address.slice(-4)}
-      </span>
-      <Button variant="ghost" size="sm" onClick={wallet.disconnect} aria-label="Disconnect wallet">
-        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-        </svg>
-      </Button>
-    </div>
   );
 }

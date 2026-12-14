@@ -4,7 +4,7 @@ import { OrgProfileScreen } from "@/features/workspace/OrgProfileScreen";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Organization · MedRelay",
+  title: "Organization",
   description: "Your organization's on-chain identity and status.",
 };
 

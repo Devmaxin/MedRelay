@@ -10,7 +10,7 @@ export const instant = false;
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { productId } = await params;
   return {
-    title: `Product ${productId} · MedRelay`,
+    title: `Product ${productId}`,
     description: `Product record and batches for ${productId}.`,
   };
 }

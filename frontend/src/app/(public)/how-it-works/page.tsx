@@ -1,186 +1,212 @@
-import { Metadata } from "next";
-import { PageHeader } from "@/components/layout/PageHeader";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
-import { ShieldCheck, Box, Boxes, Truck, RotateCcw, AlertTriangle, Eye, Lock, Database, Users, ArrowRight, Package, Info } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import {
+  ArrowRight,
+  Boxes,
+  Database,
+  Eye,
+  Lock,
+  ShieldAlert,
+  Users,
+} from "lucide-react";
+import { LifecycleDemo } from "@/features/public/LifecycleDemo";
+import { lifecycleStages } from "@/features/public/lifecycle";
 
 export const metadata: Metadata = {
-  title: "How it works · MedRelay",
-  description: "Learn the supply-chain and recall lifecycle on the MedRelay ledger.",
+  title: "How it works",
+  description:
+    "The MedRelay lifecycle: organization onboarding, batch registration, custody transfer, verification and recall oversight on Gno.land.",
 };
 
-const steps = [
+const provenance = [
   {
-    number: 1,
-    title: "Organization onboarding",
-    description: "The regulator registers an organization and binds its wallet address permanently. The organization starts in <code>Pending</code> status.",
-    icon: <ShieldCheck className="h-6 w-6" />,
-    badge: "Regulator",
-    color: "brand",
+    icon: Database,
+    label: "Ledger fact",
+    body: "A value stored by a transaction and read back from the realm — a batch lot number, a transfer status, a wallet binding.",
   },
   {
-    number: 2,
-    title: "Organization approval",
-    description: "The regulator approves the organization, changing its status to <code>Active</code>. Only active organizations can perform write actions.",
-    icon: <ShieldCheck className="h-6 w-6" />,
-    badge: "Regulator",
-    color: "brand",
+    icon: Eye,
+    label: "Realm-computed",
+    body: "A value the realm derives at write or read time, such as an expiry flag or a recall's active state.",
   },
   {
-    number: 3,
-    title: "Product registration",
-    description: "An active manufacturer registers a product with a unique code, name, and description. The product is bound to the manufacturer's organization.",
-    icon: <Boxes className="h-6 w-6" />,
-    badge: "Manufacturer",
-    color: "success",
+    icon: Users,
+    label: "Self-reported",
+    body: "A claim submitted by an organization. Quarantine, dispensing, damage and returns are reported, not verified.",
   },
   {
-    number: 4,
-    title: "Batch registration",
-    description: "The manufacturer registers a batch for one of its products, providing a lot number, manufacture/expiry dates, and initial quantity. This seeds the manufacturer's inventory.",
-    icon: <Package className="h-6 w-6" />,
-    badge: "Manufacturer",
-    color: "success",
-  },
-  {
-    number: 5,
-    title: "Custody transfers",
-    description: "An organization initiates a transfer to another active organization. The sender's <code>Available</code> decreases and <code>Reserved</code> increases. The recipient must <code>Accept</code> (increasing their <code>Available</code>) or <code>Reject</code> (releasing the sender's <code>Reserved</code>). The sender can <code>Cancel</code> before acceptance.",
-    icon: <RotateCcw className="h-6 w-6" />,
-    badge: "Active org",
-    color: "info",
-  },
-  {
-    number: 6,
-    title: "Recall issuance",
-    description: "The regulator issues a recall for a batch with a reason and severity. This immediately <strong>blocks new transfers and acceptance</code> for that batch. Pending transfers can still be rejected, cancelled, or resolved by the regulator.",
-    icon: <AlertTriangle className="h-6 w-6" />,
-    badge: "Regulator",
-    color: "danger",
-  },
-  {
-    number: 7,
-    title: "Recall acknowledgement & response",
-    description: "Affected organizations acknowledge the recall and submit self-reported disposition quantities: <code>Quarantined</code>, <code>Dispensed before recall</code>, <code>Damaged</code>, <code>Returned</code>. The realm computes <code>LedgerHolding</code> and <code>Unreconciled</code>.",
-    icon: <AlertTriangle className="h-6 w-6" />,
-    badge: "Affected org",
-    color: "warning",
-  },
-  {
-    number: 8,
-    title: "Recall clearance",
-    description: "The regulator clears the recall when satisfied. This restores transfer operations for the batch. The recall record remains on the ledger with status <code>Cleared</code>.",
-    icon: <AlertTriangle className="h-6 w-6" />,
-    badge: "Regulator",
-    color: "success",
+    icon: Lock,
+    label: "Outside the ledger",
+    body: "Whether a physical package is genuine, unaltered or safe. A matching record is evidence of a write, not of the box.",
   },
 ];
 
-const provenanceItems = [
-  { label: "On-chain fact", desc: "A value stored in the realm and returned by a read (e.g., batch lot number, transfer status).", icon: <Database className="h-5 w-5" /> },
-  { label: "Contract-computed", desc: "A value derived by the realm at write time (e.g., <code>LedgerHolding</code>, <code>Unreconciled</code>, <code>Expired</code>).", icon: <Eye className="h-5 w-5" /> },
-  { label: "Self-reported", desc: "A claim submitted by an organization; the realm cannot verify it (e.g., <code>Quarantined</code>, <code>DispensedBeforeRecall</code>).", icon: <Users className="h-5 w-5" /> },
-  { label: "Physical-world fact", desc: "A matter the ledger cannot establish (e.g., whether a package is genuine).", icon: <Lock className="h-5 w-5" /> },
+const limits = [
+  {
+    title: "A record is not a physical proof",
+    body: "The ledger shows what was registered for a batch ID. It cannot confirm that a package in your hand is genuine, unaltered, or stored correctly.",
+  },
+  {
+    title: "Recall dispositions are self-reported",
+    body: "Quarantined, dispensed, damaged and returned quantities are claims made by organizations. The realm stores them without verifying the physical outcome.",
+  },
+  {
+    title: "There is no global index",
+    body: "The realm exposes no global recall, transfer or batch directory. Discovery requires an identifier or a bounded traversal that the interface labels as partial.",
+  },
+  {
+    title: "A wallet is not a person",
+    body: "Controlling a wallet proves control of an address. It does not establish a real-world identity, and the realm binds one wallet to one organization permanently.",
+  },
 ];
 
 export default function HowItWorksPage() {
   return (
-    <div className="mx-auto max-w-public-prose px-4 sm:px-6 py-8">
-      <PageHeader
-        title="How it works"
-        description="The supply-chain and recall lifecycle on the MedRelay ledger, step by step."
-      />
-
-      <section className="mt-10 space-y-6">
-        <h2 className="text-h2">Lifecycle steps</h2>
-        <div className="space-y-6">
-          {steps.map((step, i) => (
-            <div key={i} className="flex gap-4 p-4 rounded-lg border bg-mr-surface border-mr-border">
-              <div className="flex-shrink-0 w-12 h-12 rounded-lg bg-mr-brand-soft flex items-center justify-center">
-                {step.icon}
-              </div>
-              <div className="flex-1">
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-2xl font-bold text-mr-text-muted">{step.number}</span>
-                  <h3 className="text-h3">{step.title}</h3>
-                  <Badge tone={step.color as BadgeTone}>{step.badge}</Badge>
-                </div>
-                <div dangerouslySetInnerHTML={{ __html: step.description }} className="text-body text-mr-text-muted" />
-              </div>
-              {i < steps.length - 1 && (
-                <div className="flex-shrink-0 flex items-center justify-center text-mr-text-subtle">
-                  <ArrowRight className="h-6 w-6" />
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="mt-16 space-y-6">
-        <h2 className="text-h2">Provenance: what kind of data is this?</h2>
-        <p className="text-mr-text-muted">
-          Every piece of data on the ledger belongs to one of four provenance layers.
-          The UI labels each value so you know what you&apos;re looking at.
+    <div className="container-public-content py-12 sm:py-16">
+      <header className="max-w-3xl">
+        <h1 className="text-hero text-balance text-mr-text">
+          How a batch moves, and how anyone can check it.
+        </h1>
+        <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-mr-text-muted">
+          Nine stages connect a regulator, a manufacturer, a distributor and the public. Each
+          stage has one actor, one write, and a public record that survives it. Nothing in the
+          interface grants a permission the realm does not enforce.
         </p>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mt-6">
-          {provenanceItems.map((item, i) => (
-            <div key={i} className="p-4 rounded-lg border bg-mr-surface border-mr-border">
-              <div className="w-10 h-10 rounded-lg bg-mr-brand-soft flex items-center justify-center mb-3">
-                {item.icon}
+        <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3 text-[13.5px]">
+          <Link
+            href="/verify"
+            className="inline-flex items-center gap-1.5 font-medium text-mr-text transition-colors hover:text-mr-brand-text"
+          >
+            Verify a batch
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+          <Link href="/about#transparency" className="text-mr-text-muted hover:text-mr-text">
+            Read the limits
+          </Link>
+        </div>
+      </header>
+
+      <section className="mt-12" aria-labelledby="walkthrough">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 id="walkthrough" className="text-[20px] font-medium tracking-[-0.015em] text-mr-text">
+            Walk the lifecycle
+          </h2>
+          <span className="text-[12px] text-mr-text-subtle">
+            Simulated records · not live chain transactions
+          </span>
+        </div>
+        <div className="mt-5">
+          <LifecycleDemo />
+        </div>
+      </section>
+
+      <section className="mt-16" aria-labelledby="stages">
+        <div className="max-w-2xl">
+          <h2 id="stages" className="text-h1 text-balance text-mr-text">
+            Every write leaves a public trace.
+          </h2>
+        </div>
+
+        <div className="mt-9 divide-y divide-mr-border border-y border-mr-border">
+          {lifecycleStages.map((stage) => (
+            <article key={stage.id} className="grid gap-5 py-8 md:grid-cols-[64px_1fr_1.1fr] md:gap-10">
+              <div>
+                <p className="font-mono text-[13px] text-mr-text-subtle">
+                  {String(stage.id).padStart(2, "0")}
+                </p>
+                <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-mr-text-muted">
+                  {stage.actor}
+                </p>
               </div>
-              <h4 className="font-semibold mb-1">{item.label}</h4>
-              <p className="text-sm text-mr-text-muted">{item.desc}</p>
-            </div>
+              <div>
+                <h3 className="text-[19px] font-medium leading-snug tracking-[-0.015em] text-mr-text">
+                  {stage.title}
+                </h3>
+                <p className="mt-2 max-w-md text-[13.5px] leading-relaxed text-mr-text-muted">
+                  {stage.summary}
+                </p>
+              </div>
+              <dl className="space-y-3 self-start rounded-lg bg-mr-surface-subtle/60 px-4 py-4">
+                <div>
+                  <dt className="text-caption text-mr-text-subtle">Function</dt>
+                  <dd className="mt-0.5 font-mono text-[12px] text-mr-text">{stage.action}</dd>
+                </div>
+                <div>
+                  <dt className="text-caption text-mr-text-subtle">What changes</dt>
+                  <dd className="mt-0.5 text-[12.5px] leading-relaxed text-mr-text-muted">
+                    {stage.ledger}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-caption text-mr-text-subtle">Publicly verifiable</dt>
+                  <dd className="mt-0.5 text-[12.5px] leading-relaxed text-mr-text-muted">
+                    {stage.verifiable}
+                  </dd>
+                </div>
+              </dl>
+            </article>
           ))}
         </div>
       </section>
 
-      <section className="mt-16">
-        <h2 className="text-h2">Key limitations</h2>
-        <div className="grid gap-4 md:grid-cols-2 mt-6">
-          <div className="p-4 rounded-lg border bg-mr-danger-soft border-mr-danger/20">
-            <h4 className="font-semibold text-mr-danger flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5" />
-              No physical authenticity proof
-            </h4>
-            <p className="mt-2 text-sm text-mr-danger/90">
-              A ledger record shows what was registered for a batch ID. It is <strong>not proof
-              that a physical package is genuine, unaltered, or safe.</strong>
-            </p>
-          </div>
-          <div className="p-4 rounded-lg border bg-mr-warning-soft border-mr-warning/20">
-            <h4 className="font-semibold text-mr-warning flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5" />
-              Self-reported recall data
-            </h4>
-            <p className="mt-2 text-sm text-mr-warning/90">
-              Recall quantities (<code>Quarantined</code>, <code>DispensedBeforeRecall</code>,
-              <code>Damaged</code>, <code>Returned</code>) are self-reported claims.
-              The realm cannot verify physical quarantine, dispensing, damage, or returns.
-            </p>
-          </div>
-          <div className="p-4 rounded-lg border bg-mr-info-soft border-mr-info/20">
-            <h4 className="font-semibold text-mr-info flex items-center gap-2">
-              <Info className="h-5 w-5" />
-              No global indexes or pagination
-            </h4>
-            <p className="mt-2 text-sm text-mr-info/90">
-              There is no global recall directory, no global transfer index, no organization-to-batch
-              index, and no pagination. Discovery requires lookup by ID or bounded traversal.
-            </p>
-          </div>
-          <div className="p-4 rounded-lg border bg-mr-surface-subtle border-mr-border">
-            <h4 className="font-semibold flex items-center gap-2">
-              <Lock className="h-5 w-5" />
-              Wallet ≠ identity
-            </h4>
-            <p className="mt-2 text-sm text-mr-text-muted">
-              A wallet address proves control of an address, not a person&apos;s real-world identity.
-              One wallet = one organization permanently; no rotation or operator wallets.
+      <section className="mt-16" aria-labelledby="provenance">
+        <div className="max-w-2xl">
+          <h2 id="provenance" className="text-h1 text-balance text-mr-text">
+            Four kinds of data, never blurred together.
+          </h2>
+          <p className="mt-3 text-[14.5px] leading-relaxed text-mr-text-muted">
+            Every value in the interface belongs to one of these layers. The labels are part of
+            the product, so a reader can tell a ledger fact from a manufacturer claim.
+          </p>
+        </div>
+
+        <dl className="mt-9 grid gap-x-10 gap-y-8 sm:grid-cols-2">
+          {provenance.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div key={item.label} className="flex gap-4">
+                <span className="mt-0.5 flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-mr-surface-subtle text-mr-text-muted">
+                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                </span>
+                <div>
+                  <dt className="text-[14px] font-medium text-mr-text">{item.label}</dt>
+                  <dd className="mt-1 text-[13px] leading-relaxed text-mr-text-muted">{item.body}</dd>
+                </div>
+              </div>
+            );
+          })}
+        </dl>
+      </section>
+
+      <section className="mt-16 rounded-2xl border border-mr-border bg-mr-surface px-6 py-8 sm:px-9" aria-labelledby="limits">
+        <div className="flex items-start gap-3">
+          <ShieldAlert className="mt-0.5 h-5 w-5 flex-none text-mr-warning" aria-hidden="true" />
+          <div>
+            <h2 id="limits" className="text-[20px] font-medium tracking-[-0.015em] text-mr-text">
+              What the ledger cannot establish
+            </h2>
+            <p className="mt-1.5 max-w-2xl text-[13.5px] leading-relaxed text-mr-text-muted">
+              These limits are not fine print. They decide how a record should be used.
             </p>
           </div>
         </div>
+
+        <dl className="mt-7 grid gap-x-10 gap-y-6 sm:grid-cols-2">
+          {limits.map((limit) => (
+            <div key={limit.title} className="border-t border-mr-border pt-4">
+              <dt className="text-[13.5px] font-medium text-mr-text">{limit.title}</dt>
+              <dd className="mt-1.5 text-[13px] leading-relaxed text-mr-text-muted">{limit.body}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <Link
+          href="/about#transparency"
+          className="mt-7 inline-flex items-center gap-1.5 text-[13px] font-medium text-mr-text-muted transition-colors hover:text-mr-text"
+        >
+          <Boxes className="h-4 w-4" aria-hidden="true" />
+          The full transparency model
+        </Link>
       </section>
     </div>
   );

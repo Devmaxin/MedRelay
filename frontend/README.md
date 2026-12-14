@@ -58,10 +58,31 @@ committed file. Chain IDs in use: `onyx-1` (Onyx testnet), `gnoland-1`
 | `npm run lint` | ESLint |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run check:decoder` | Offline checks: wire-format fixtures → domain values, plus adapter behaviour against a stubbed transport |
-| `npm run check:live` | Runs the read adapter against a real node (`GNO_RPC_URL`, `GNO_REALM_PATH`) |
+| `npm run check:live` | Runs the read adapter against a real node; defaults to `http://127.0.0.1:26657` (`GNO_RPC_URL`, `GNO_REALM_PATH`) |
 | `npm run check:wallet` | Offline checks: Adena failure mapping, network guard, tx polling, registration states |
 | `npm run check:role` | Offline checks: role resolution, wallet switching, stale-role handling |
 | `npm run check:writes` | Offline checks: every write message builder's argument order and validation |
+
+### Running the live check
+
+`npm run check:live` is read-only: it queries the realm and never signs or
+broadcasts a transaction. With no environment override it targets a local
+`gnodev` node at `http://127.0.0.1:26657`, so it fails if no local node is
+running.
+
+To run the same checks against the live Onyx deployment, set `GNO_RPC_URL`:
+
+```bash
+# POSIX
+GNO_RPC_URL=https://rpc.onyx.testnets.gno.land:443 npm run check:live
+
+# PowerShell
+$env:GNO_RPC_URL='https://rpc.onyx.testnets.gno.land:443'; npm run check:live
+```
+
+`GNO_REALM_PATH` overrides the realm path in the same way; the default is the
+Onyx realm path. The app itself always uses `NEXT_PUBLIC_GNO_RPC_URL`, not
+`GNO_RPC_URL` — the latter is only for this check script.
 
 ## Layout
 

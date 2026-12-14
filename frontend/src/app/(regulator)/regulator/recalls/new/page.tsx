@@ -4,7 +4,7 @@ import { NewRecallScreen } from "@/features/regulator/NewRecallScreen";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Issue recall · Regulator · MedRelay",
+  title: "Issue recall · Regulator",
   description: "Put a batch under an active recall.",
 };
 

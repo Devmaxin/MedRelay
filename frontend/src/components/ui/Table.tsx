@@ -41,7 +41,7 @@ export function DataTable<T>({
   error,
   onRetry,
   rowClassName,
-  striped = true,
+  striped = false,
   hoverable = true,
   className,
 }: DataTableProps<T>) {
@@ -61,12 +61,12 @@ export function DataTable<T>({
     <div className={cn("table-container overflow-x-auto", className)}>
       <table className="w-full">
         <thead>
-          <tr className={cn("bg-mr-surface-subtle h-9 text-left", "text-caption text-mr-text-muted")}>
+          <tr className="h-10 border-b border-mr-border text-left">
             {columns.map((col) => (
               <th
                 key={col.key}
                 className={cn(
-                  "px-4 font-medium",
+                  "px-4 text-[11px] font-semibold uppercase tracking-[0.08em] text-mr-text-subtle",
                   col.align === "center" && "text-center",
                   col.align === "right" && "text-right",
                   col.headerClassName
@@ -83,9 +83,9 @@ export function DataTable<T>({
             <tr
               key={keyExtractor(row)}
               className={cn(
-                "border-t border-mr-border h-11 transition-colors",
-                striped && "even:bg-mr-surface-subtle/50",
-                hoverable && "hover:bg-mr-surface-subtle",
+                "h-[52px] border-b border-mr-border transition-colors last:border-0",
+                striped && "even:bg-mr-surface-subtle/40",
+                hoverable && "hover:bg-mr-surface-subtle/60",
                 rowClassName?.(row)
               )}
             >
@@ -115,9 +115,9 @@ function TableSkeleton({ columns }: { columns: number }) {
     <div className="table-container overflow-x-auto">
       <table className="w-full">
         <thead>
-          <tr className="bg-mr-surface-subtle h-9">
+          <tr className="h-10 border-b border-mr-border">
             {Array.from({ length: columns }, (_, i) => (
-              <th key={i} className="px-4 text-left text-caption text-mr-text-muted">
+              <th key={i} className="px-4 text-left">
                 <Skeleton variant="text" width="80%" />
               </th>
             ))}
@@ -125,7 +125,7 @@ function TableSkeleton({ columns }: { columns: number }) {
         </thead>
         <tbody>
           {Array.from({ length: 5 }, (_, row) => (
-            <tr key={row} className="border-t border-mr-border h-11">
+            <tr key={row} className="h-[52px] border-b border-mr-border last:border-0">
               {Array.from({ length: columns }, (_, col) => (
                 <td key={col} className="px-4">
                   <Skeleton variant="text" width={col === 0 ? "100%" : "60%"} />
@@ -210,7 +210,7 @@ export function Pagination({ currentPage, totalPages, onPageChange, itemsPerPage
             className={cn(
               "px-3 py-1.5 rounded-md text-sm font-medium transition-colors",
               currentPage === page
-                ? "bg-mr-brand-strong text-white"
+                ? "bg-mr-text text-mr-text-inverse"
                 : "text-mr-text-muted hover:text-mr-text hover:bg-mr-surface-subtle"
             )}
             aria-current={currentPage === page ? "page" : undefined}

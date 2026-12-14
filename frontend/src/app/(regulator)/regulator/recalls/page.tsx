@@ -4,7 +4,7 @@ import { RegulatorRecallsScreen } from "@/features/regulator/RegulatorRecallsScr
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Recalls · Regulator · MedRelay",
+  title: "Recalls · Regulator",
   description: "Direct recall and batch lookup, plus a derived list of known recalls.",
 };
 

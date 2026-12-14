@@ -4,7 +4,7 @@ import { WorkspaceRecallsScreen } from "@/features/workspace/WorkspaceRecallsScr
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Recalls · MedRelay",
+  title: "Recalls",
   description: "Recalls affecting batches your organization holds or has accepted.",
 };
 

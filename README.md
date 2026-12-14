@@ -169,7 +169,16 @@ Scripts:
 | `npm run check:wallet` | Offline wallet, network-guard, and tx-state checks |
 | `npm run check:role` | Offline role resolution and stale-role checks |
 | `npm run check:writes` | Offline message-builder signature checks |
-| `npm run check:live` | Read adapter against a live node (`GNO_RPC_URL`, `GNO_REALM_PATH`) |
+| `npm run check:live` | Read adapter against a live node; defaults to `http://127.0.0.1:26657` (set `GNO_RPC_URL` for Onyx, `GNO_REALM_PATH` for another realm) |
+
+`npm run check:live` is read-only. It defaults to a local `gnodev` node, so it
+fails when no local node is running. To run it against Onyx:
+
+```bash
+GNO_RPC_URL=https://rpc.onyx.testnets.gno.land:443 npm run check:live
+```
+
+On PowerShell: `$env:GNO_RPC_URL='https://rpc.onyx.testnets.gno.land:443'; npm run check:live`.
 
 ### Realm
 

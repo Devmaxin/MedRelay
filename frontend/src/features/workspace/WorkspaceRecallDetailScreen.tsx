@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ClipboardCheck, Package, ShieldCheck } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ArrowUpRight, ClipboardCheck, Package, ShieldAlert, ShieldCheck } from "lucide-react";
 import { CopyId } from "@/components/ui/CopyId";
 import { DefinitionList } from "@/components/ui/DefinitionList";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { ActionButton } from "@/features/shared/ActionButton";
 import { LoadingPanel, Notice, ProvenanceLegend } from "@/features/shared/PageState";
 import { ReadFailure, NotFoundPanel } from "@/features/shared/ReadFailure";
@@ -39,7 +39,11 @@ interface RecallDetail {
   transfers: ReadResult<Transfer[]>;
 }
 
-async function loadRecall(reader: MedRelayReader, orgId: string, recallId: string): Promise<RecallDetail> {
+async function loadRecall(
+  reader: MedRelayReader,
+  orgId: string,
+  recallId: string,
+): Promise<RecallDetail> {
   const recall = await reader.getRecall(recallId);
   if (recall.status !== "ok") {
     return {
@@ -75,7 +79,10 @@ export function WorkspaceRecallDetailScreen({ recallId }: { recallId: string }) 
   const org = useActiveOrg();
   const { reader, config } = useRealm();
   const resource = useResource(
-    () => (org ? loadRecall(reader, org.id, recallId) : Promise.reject(new Error("No organization identity."))),
+    () =>
+      org
+        ? loadRecall(reader, org.id, recallId)
+        : Promise.reject(new Error("No organization identity.")),
     `${org?.id ?? ""}:${recallId}`,
   );
 
@@ -88,14 +95,25 @@ export function WorkspaceRecallDetailScreen({ recallId }: { recallId: string }) 
 
   const detail = resource.state.kind === "ok" ? resource.state.data : null;
 
-  const holding = detail && detail.inventory.status === "ok"
-    ? detail.inventory.value.available + detail.inventory.value.reserved
-    : null;
+  const holding =
+    detail && detail.inventory.status === "ok"
+      ? detail.inventory.value.available + detail.inventory.value.reserved
+      : null;
 
-  if (!org) return <Notice tone="warning" title="No organization identity">The workspace could not resolve your organization.</Notice>;
+  if (!org)
+    return (
+      <Notice tone="warning" title="No organization identity">
+        The workspace could not resolve your organization.
+      </Notice>
+    );
   if (resource.state.kind === "loading") return <LoadingPanel />;
   if (resource.state.kind === "error") {
-    return <ReadFailure result={{ status: "rpc_error", message: resource.state.message }} onRetry={resource.reload} />;
+    return (
+      <ReadFailure
+        result={{ status: "rpc_error", message: resource.state.message }}
+        onRetry={resource.reload}
+      />
+    );
   }
   if (!detail) return null;
 
@@ -109,7 +127,8 @@ export function WorkspaceRecallDetailScreen({ recallId }: { recallId: string }) 
       />
     );
   }
-  if (detail.recall.status !== "ok") return <ReadFailure result={detail.recall} onRetry={resource.reload} />;
+  if (detail.recall.status !== "ok")
+    return <ReadFailure result={detail.recall} onRetry={resource.reload} />;
 
   const recall = detail.recall.value;
   const batch = detail.batch && detail.batch.status === "ok" ? detail.batch.value : null;
@@ -127,8 +146,10 @@ export function WorkspaceRecallDetailScreen({ recallId }: { recallId: string }) 
       ));
 
   const oversight = detail.oversight.status === "ok" ? detail.oversight.value : null;
-  const myAck = oversight?.acknowledgements.find((record) => record.organizationId === org.id) ?? null;
-  const myResponse: RecallResponse | null = oversight?.responses.find((record) => record.organizationId === org.id) ?? null;
+  const myAck =
+    oversight?.acknowledgements.find((record) => record.organizationId === org.id) ?? null;
+  const myResponse: RecallResponse | null =
+    oversight?.responses.find((record) => record.organizationId === org.id) ?? null;
 
   const recallActive = recall.status === "Active";
 
@@ -147,33 +168,49 @@ export function WorkspaceRecallDetailScreen({ recallId }: { recallId: string }) 
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="text-caption text-mr-text-muted">Recall affecting your organization</p>
-          <h1 className="mt-1 flex flex-wrap items-center gap-2 font-mono text-h1 text-mr-text">
-            <AlertTriangle aria-hidden className="size-6 text-mr-danger" />
-            {recall.recallId}
-          </h1>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <RecallStatusBadge status={recall.status} />
-            <SeverityStatusBadge severity={recall.severity} />
-            <span className="font-mono text-xs text-mr-text-muted">Batch {recall.batchId}</span>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href={`/app/batches/${encodeURIComponent(recall.batchId)}`} className="inline-flex h-9 items-center rounded-md border border-mr-border bg-mr-surface px-4 text-sm font-medium text-mr-text hover:bg-mr-surface-subtle">
-            View batch
-          </Link>
-          <Link href={`/verify/${encodeURIComponent(recall.batchId)}`} className="inline-flex h-9 items-center rounded-md border border-mr-border bg-mr-surface px-4 text-sm font-medium text-mr-text hover:bg-mr-surface-subtle">
-            Public record
-          </Link>
-        </div>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        title={recall.recallId}
+        description={recall.reason || "No reason recorded."}
+        badges={[
+          {
+            label: recall.status,
+            tone: recallActive ? "danger" : "neutral",
+          },
+          {
+            label: `${recall.severity} severity`,
+            tone:
+              recall.severity === "Critical" || recall.severity === "High"
+                ? "danger"
+                : recall.severity === "Medium"
+                  ? "warning"
+                  : "neutral",
+          },
+        ]}
+        metadata={[{ label: "Batch", value: recall.batchId }]}
+        actions={
+          <>
+            <Link
+              href={`/verify/${encodeURIComponent(recall.batchId)}`}
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-mr-border bg-mr-surface px-4 text-[13px] font-medium text-mr-text transition-colors hover:border-mr-border-strong hover:bg-mr-surface-subtle"
+            >
+              Public record
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+            <Link
+              href={`/app/batches/${encodeURIComponent(recall.batchId)}`}
+              className="inline-flex h-9 items-center rounded-md border border-mr-border bg-mr-surface px-4 text-[13px] font-medium text-mr-text transition-colors hover:border-mr-border-strong hover:bg-mr-surface-subtle"
+            >
+              View batch
+            </Link>
+          </>
+        }
+      />
 
       {!recallActive ? (
         <Notice tone="neutral" title="This recall is cleared">
-          No new acknowledgements or responses are accepted for a cleared recall. The stored records remain visible below.
+          No new acknowledgements or responses are accepted for a cleared recall. The stored records
+          remain visible below.
         </Notice>
       ) : !affected ? (
         <Notice tone="warning" title="Your organization is not recorded as affected">
@@ -183,12 +220,12 @@ export function WorkspaceRecallDetailScreen({ recallId }: { recallId: string }) 
         </Notice>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card className={recallActive ? "border-mr-danger/30" : undefined}>
-          <CardHeader>
-            <CardTitle>Recall facts</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
+      <div className="grid gap-8 lg:grid-cols-2">
+        <section aria-labelledby="recall-facts" className="min-w-0">
+          <h2 id="recall-facts" className="text-caption text-mr-text-subtle">
+            Recall facts
+          </h2>
+          <div className="mt-3">
             <DefinitionList
               items={[
                 { label: "Reason", value: recall.reason || "—" },
@@ -196,58 +233,77 @@ export function WorkspaceRecallDetailScreen({ recallId }: { recallId: string }) 
                 { label: "Status", value: <RecallStatusBadge status={recall.status} /> },
                 { label: "Issued by", value: recall.issuedBy, mono: true },
                 { label: "Issued at", value: formatTimestamp(recall.issuedAt) },
-                ...(recall.clearedAt ? [{ label: "Cleared at", value: formatTimestamp(recall.clearedAt) }] : []),
-                ...(recall.clearedBy ? [{ label: "Cleared by", value: recall.clearedBy, mono: true }] : []),
+                ...(recall.clearedAt
+                  ? [{ label: "Cleared at", value: formatTimestamp(recall.clearedAt) }]
+                  : []),
+                ...(recall.clearedBy
+                  ? [{ label: "Cleared by", value: recall.clearedBy, mono: true }]
+                  : []),
               ]}
             />
-            <div className="flex flex-wrap gap-3 border-t border-mr-border pt-4">
-              <CopyId value={recall.recallId} label="Recall ID" />
-              <CopyId value={recall.batchId} label="Batch ID" />
-            </div>
-          </CardContent>
-        </Card>
+          </div>
+          <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3 border-t border-mr-border pt-4">
+            <CopyId value={recall.recallId} label="Recall ID" />
+            <CopyId value={recall.batchId} label="Batch ID" />
+          </div>
+        </section>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Package aria-hidden className="size-5 text-mr-text-muted" /> Your ledger holding
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
+        <section
+          aria-labelledby="holding"
+          className="min-w-0 lg:border-l lg:border-mr-border lg:pl-8"
+        >
+          <h2 id="holding" className="flex items-center gap-2 text-caption text-mr-text-subtle">
+            <Package className="h-3.5 w-3.5" aria-hidden="true" /> Your ledger holding
+          </h2>
+          <div className="mt-3">
             {detail.inventory.status === "ok" ? (
-              <DefinitionList
-                items={[
-                  { label: "Available", value: detail.inventory.value.available.toLocaleString("en-US") },
-                  { label: "Reserved", value: detail.inventory.value.reserved.toLocaleString("en-US") },
-                  { label: "Ledger holding", value: holding?.toLocaleString("en-US") ?? "—" },
-                ]}
-              />
+              <dl className="grid grid-cols-3 gap-4">
+                {[
+                  ["Available", detail.inventory.value.available],
+                  ["Reserved", detail.inventory.value.reserved],
+                  ["Holding", holding ?? 0],
+                ].map(([label, value]) => (
+                  <div key={String(label)}>
+                    <dt className="text-[11px] font-semibold uppercase tracking-[0.06em] text-mr-text-subtle">
+                      {label}
+                    </dt>
+                    <dd className="mt-1 font-display text-[22px] font-semibold leading-none tabular-nums text-mr-text">
+                      {(value as number).toLocaleString("en-US")}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             ) : detail.inventory.status === "not_found" ? (
-              <p className="text-sm text-mr-text-muted">No inventory position is recorded for your organization on this batch.</p>
+              <p className="text-[13px] text-mr-text-muted">
+                No inventory position is recorded for your organization on this batch.
+              </p>
             ) : (
               <ReadFailure result={detail.inventory} onRetry={resource.reload} />
             )}
-            <p className="text-xs text-mr-text-muted">
+            <p className="mt-4 text-[12px] leading-relaxed text-mr-text-subtle">
               Holding is Available + Reserved from the ledger, not a physical count.
             </p>
             {batch ? (
-              <div className="border-t border-mr-border pt-3 text-sm text-mr-text-muted">
-                <p>
-                  {product ? product.name : batch.productId} · lot <span className="font-mono">{batch.lotNumber}</span>
-                </p>
-              </div>
+              <p className="mt-3 border-t border-mr-border pt-3 text-[12.5px] text-mr-text-muted">
+                {product ? product.name : batch.productId} · lot{" "}
+                <span className="font-mono">{batch.lotNumber}</span>
+              </p>
             ) : null}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <ClipboardCheck aria-hidden className="size-5 text-mr-text-muted" /> Acknowledgement
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <section
+        aria-labelledby="acknowledgement"
+        className="rounded-xl border border-mr-border bg-mr-surface px-5 py-5"
+      >
+        <h2
+          id="acknowledgement"
+          className="flex items-center gap-2 text-[15px] font-semibold text-mr-text"
+        >
+          <ClipboardCheck className="h-4 w-4 text-mr-text-subtle" aria-hidden="true" /> Acknowledgement
+        </h2>
+        <div className="mt-3 space-y-4">
           {detail.oversight.status !== "ok" ? (
             <ReadFailure
               result={
@@ -258,27 +314,41 @@ export function WorkspaceRecallDetailScreen({ recallId }: { recallId: string }) 
               onRetry={resource.reload}
             />
           ) : myAck ? (
-            <Notice tone="info" title="Your organization has acknowledged this recall">
-              Recorded at {formatTimestamp(myAck.acknowledgedAt)} by wallet <span className="font-mono">{myAck.wallet}</span>.
-              One acknowledgement is allowed per organization; it cannot be edited.
-            </Notice>
+            <div className="flex items-start gap-3 rounded-lg bg-mr-info-soft px-4 py-3.5 text-mr-info">
+              <ShieldCheck className="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
+              <div className="text-[13px] leading-relaxed">
+                <p className="font-medium text-mr-text">Your organization has acknowledged this recall.</p>
+                <p className="mt-1 text-mr-text-muted">
+                  Recorded at {formatTimestamp(myAck.acknowledgedAt)} by wallet{" "}
+                  <span className="font-mono">{myAck.wallet}</span>. One acknowledgement is allowed per
+                  organization; it cannot be edited.
+                </p>
+              </div>
+            </div>
           ) : (
             <>
-              <p className="text-sm text-mr-text-muted">
-                Acknowledge that your organization has seen this recall. The realm records this once and it cannot be
-                edited.
+              <p className="max-w-2xl text-[13px] leading-relaxed text-mr-text-muted">
+                Acknowledge that your organization has seen this recall. The realm records this once
+                and it cannot be edited.
               </p>
               <ActionButton
                 label="Acknowledge recall"
                 variant="primary"
                 size="md"
-                build={(caller) => buildAcknowledgeRecallMessage({ caller, realmPath: config.realmPath }, recall.recallId)}
+                build={(caller) =>
+                  buildAcknowledgeRecallMessage({ caller, realmPath: config.realmPath }, recall.recallId)
+                }
                 readBack={async (realmReader) => {
                   const result = await realmReader.getRecallOversight(recall.recallId);
                   if (result.status !== "ok") return result;
-                  const present = result.value.acknowledgements.some((record) => record.organizationId === org.id);
+                  const present = result.value.acknowledgements.some(
+                    (record) => record.organizationId === org.id,
+                  );
                   if (!present) {
-                    return { status: "malformed", message: "the acknowledgement is not visible in the public oversight record yet" };
+                    return {
+                      status: "malformed",
+                      message: "the acknowledgement is not visible in the public oversight record yet",
+                    };
                   }
                   return result;
                 }}
@@ -292,40 +362,62 @@ export function WorkspaceRecallDetailScreen({ recallId }: { recallId: string }) 
                 }
                 confirm={{
                   title: `Acknowledge recall ${recall.recallId}?`,
-                  description: "This records that your organization has seen the recall. It cannot be edited or withdrawn.",
+                  description:
+                    "This records that your organization has seen the recall. It cannot be edited or withdrawn.",
                   confirmText: "Acknowledge recall",
                   variant: "primary",
                 }}
               />
             </>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <ShieldCheck aria-hidden className="size-5 text-mr-text-muted" /> Disposition response
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <section
+        aria-labelledby="disposition"
+        className="rounded-xl border border-mr-border bg-mr-surface px-5 py-5"
+      >
+        <h2
+          id="disposition"
+          className="flex items-center gap-2 text-[15px] font-semibold text-mr-text"
+        >
+          <ShieldAlert className="h-4 w-4 text-mr-text-subtle" aria-hidden="true" /> Disposition
+          response
+        </h2>
+        <div className="mt-3 space-y-5">
           {myResponse ? (
-            <div className="space-y-3">
-              <Notice tone="info" title="Your organization has submitted a response">
-                Recorded at {formatTimestamp(myResponse.submittedAt)}. One response is allowed per organization; it cannot
-                be edited.
-              </Notice>
+            <div className="space-y-4">
+              <div className="flex items-start gap-3 rounded-lg bg-mr-info-soft px-4 py-3.5">
+                <ShieldCheck className="mt-0.5 h-4 w-4 flex-none text-mr-info" aria-hidden="true" />
+                <p className="text-[13px] leading-relaxed text-mr-text-muted">
+                  <span className="font-medium text-mr-text">
+                    Your organization has submitted a response.
+                  </span>{" "}
+                  Recorded at {formatTimestamp(myResponse.submittedAt)}. One response is allowed per
+                  organization; it cannot be edited.
+                </p>
+              </div>
               <DefinitionList
                 items={[
-                  { label: "Ledger holding", value: myResponse.ledgerHolding.toLocaleString("en-US") },
+                  {
+                    label: "Ledger holding",
+                    value: myResponse.ledgerHolding.toLocaleString("en-US"),
+                  },
                   { label: "Quarantined", value: myResponse.quarantined.toLocaleString("en-US") },
-                  { label: "Dispensed before recall", value: myResponse.dispensedBeforeRecall.toLocaleString("en-US") },
+                  {
+                    label: "Dispensed before recall",
+                    value: myResponse.dispensedBeforeRecall.toLocaleString("en-US"),
+                  },
                   { label: "Damaged", value: myResponse.damaged.toLocaleString("en-US") },
                   { label: "Returned", value: myResponse.returned.toLocaleString("en-US") },
                   {
                     label: "Unreconciled",
                     value: (
-                      <span className={myResponse.unreconciled === 0 ? "text-mr-success" : "text-mr-warning"}>
+                      <span
+                        className={
+                          myResponse.unreconciled === 0 ? "text-mr-success" : "text-mr-warning"
+                        }
+                      >
                         {myResponse.unreconciled.toLocaleString("en-US")}
                       </span>
                     ),
@@ -335,9 +427,10 @@ export function WorkspaceRecallDetailScreen({ recallId }: { recallId: string }) 
             </div>
           ) : (
             <>
-              <p className="text-sm text-mr-text-muted">
-                Report what your organization did with the recalled batch. The four quantities are self-reported; the
-                realm stores them as claims and cannot verify physical quarantine, dispensing, damage, or returns.
+              <p className="max-w-2xl text-[13px] leading-relaxed text-mr-text-muted">
+                Report what your organization did with the recalled batch. The four quantities are
+                self-reported; the realm stores them as claims and cannot verify physical quarantine,
+                dispensing, damage, or returns.
               </p>
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -379,19 +472,23 @@ export function WorkspaceRecallDetailScreen({ recallId }: { recallId: string }) 
                 />
               </div>
 
-              <div className="rounded-md border border-mr-border bg-mr-surface-subtle p-3 text-sm">
-                <p className="font-medium text-mr-text">Reconciliation preview</p>
-                <dl className="mt-2 grid gap-1 text-mr-text-muted">
+              <div className="rounded-lg bg-mr-surface-subtle px-4 py-4 ring-1 ring-mr-border">
+                <p className="text-[12.5px] font-medium text-mr-text">Reconciliation preview</p>
+                <dl className="mt-2.5 space-y-1.5 text-[12.5px]">
                   <div className="flex justify-between gap-3">
-                    <dt>Ledger holding</dt>
-                    <dd className="tabular-nums text-mr-text">{holding !== null ? holding.toLocaleString("en-US") : "Unavailable"}</dd>
+                    <dt className="text-mr-text-muted">Ledger holding</dt>
+                    <dd className="tabular-nums text-mr-text">
+                      {holding !== null ? holding.toLocaleString("en-US") : "Unavailable"}
+                    </dd>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <dt>Accounted for (claim sum)</dt>
-                    <dd className="tabular-nums text-mr-text">{accountedFor !== null ? accountedFor.toLocaleString("en-US") : "—"}</dd>
+                    <dt className="text-mr-text-muted">Accounted for (claim sum)</dt>
+                    <dd className="tabular-nums text-mr-text">
+                      {accountedFor !== null ? accountedFor.toLocaleString("en-US") : "—"}
+                    </dd>
                   </div>
                   <div className="flex justify-between gap-3">
-                    <dt>Unreconciled</dt>
+                    <dt className="text-mr-text-muted">Unreconciled</dt>
                     <dd
                       className={
                         unreconciled === null
@@ -406,7 +503,7 @@ export function WorkspaceRecallDetailScreen({ recallId }: { recallId: string }) 
                   </div>
                 </dl>
                 {unreconciled !== null && unreconciled !== 0 ? (
-                  <p className="mt-2 text-xs text-mr-warning">
+                  <p className="mt-2.5 text-[12px] leading-relaxed text-mr-warning">
                     {unreconciled > 0
                       ? "Positive means ledger stock not accounted for by your claim."
                       : "Negative means your claim accounts for more than the ledger records."}{" "}
@@ -434,9 +531,14 @@ export function WorkspaceRecallDetailScreen({ recallId }: { recallId: string }) 
                 readBack={async (realmReader) => {
                   const result = await realmReader.getRecallOversight(recall.recallId);
                   if (result.status !== "ok") return result;
-                  const present = result.value.responses.some((record) => record.organizationId === org.id);
+                  const present = result.value.responses.some(
+                    (record) => record.organizationId === org.id,
+                  );
                   if (!present) {
-                    return { status: "malformed", message: "the response is not visible in the public oversight record yet" };
+                    return {
+                      status: "malformed",
+                      message: "the response is not visible in the public oversight record yet",
+                    };
                   }
                   return result;
                 }}
@@ -459,21 +561,22 @@ export function WorkspaceRecallDetailScreen({ recallId }: { recallId: string }) 
               />
             </>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>What this record is — and is not</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <section aria-labelledby="provenance" className="border-t border-mr-border pt-7">
+        <h2 id="provenance" className="text-[17px] font-semibold tracking-[-0.015em] text-mr-text">
+          What this record is — and is not
+        </h2>
+        <div className="mt-4">
           <ProvenanceLegend />
-          <p className="mt-3 text-xs text-mr-text-muted">
-            The recall, acknowledgement, and response records are written by transactions and read back from the realm.
-            Response quantities remain self-reported. The ledger does not prove a physical package was recovered.
-          </p>
-        </CardContent>
-      </Card>
+        </div>
+        <p className="mt-3 max-w-3xl text-[12px] leading-relaxed text-mr-text-subtle">
+          The recall, acknowledgement, and response records are written by transactions and read back
+          from the realm. Response quantities remain self-reported. The ledger does not prove a
+          physical package was recovered.
+        </p>
+      </section>
     </div>
   );
 }

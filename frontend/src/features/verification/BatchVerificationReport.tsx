@@ -1,15 +1,14 @@
 import {
-  CalendarClock,
+  Building2,
+  Check,
+  CircleSlash,
   Factory,
   FlaskConical,
-  Hash,
-  Info,
   Package,
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CopyId } from "@/components/ui/CopyId";
 import { DefinitionList } from "@/components/ui/DefinitionList";
 import { DataTable } from "@/components/ui/Table";
@@ -26,195 +25,289 @@ export function BatchVerificationReport({
   batch?: Batch | null;
   product?: Product | null;
 }) {
+  const valid = !record.recalled && !record.expired;
+
   return (
-    <div className="space-y-5">
-      <Card>
-        <CardHeader className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="text-caption text-mr-text-muted">Public ledger record</p>
-            <CardTitle className="mt-1 flex flex-wrap items-center gap-2">
-              <ShieldCheck aria-hidden className="size-5 text-mr-success" />
-              Batch {record.batchId}
-            </CardTitle>
-            <p className="mt-1 text-sm text-mr-text-muted">
-              Read from <code className="font-mono">GetBatchVerification</code>. No wallet required.
+    <div className="space-y-10">
+      {/* The record itself */}
+      <section className="overflow-hidden rounded-2xl border border-mr-border bg-mr-surface">
+        <div className="flex flex-col gap-5 border-b border-mr-border px-5 py-6 sm:flex-row sm:items-start sm:justify-between sm:px-7">
+          <div className="min-w-0">
+            <p className="text-caption text-mr-text-subtle">Public ledger record</p>
+            <h2 className="mt-2 font-display text-[26px] font-semibold leading-tight tracking-[-0.025em] text-mr-text text-balance">
+              {record.productName || `Batch ${record.batchId}`}
+            </h2>
+            <p className="mt-1.5 break-all font-mono text-[12.5px] text-mr-text-muted">
+              {record.batchId}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-none flex-wrap gap-2">
             {record.recalled ? (
-              <Badge tone="danger" icon={<ShieldAlert aria-hidden className="size-3" />}>
+              <Badge tone="danger" icon={<ShieldAlert className="h-3 w-3" />} dot>
                 Recalled
               </Badge>
             ) : null}
-            {record.expired ? <Badge tone="warning">Expired</Badge> : null}
-            {!record.recalled && !record.expired ? (
-              <Badge tone="success">Valid — no active recall, in date</Badge>
+            {record.expired ? (
+              <Badge tone="warning" dot>
+                Expired
+              </Badge>
+            ) : null}
+            {valid ? (
+              <Badge tone="success" icon={<Check className="h-3 w-3" />} dot>
+                In date, no active recall
+              </Badge>
             ) : null}
           </div>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <DefinitionList
-            items={[
-              { label: "Product", value: record.productName || "—" },
-              { label: "Product ID", value: record.productId || "—", mono: true },
-              { label: "Manufacturer", value: record.manufacturerName || record.manufacturerId || "—" },
-              { label: "Manufacturer ID", value: record.manufacturerId || "—", mono: true },
-              { label: "Lot number", value: record.lotNumber || "—", mono: true },
-              { label: "Initial quantity", value: record.initialQuantity.toLocaleString("en-US") },
-              { label: "Manufacture date", value: formatCalendarDate(record.manufactureDate) },
-              { label: "Expiry date", value: formatCalendarDate(record.expiryDate) },
-            ]}
-          />
-          <div className="flex flex-wrap items-center gap-3 border-t border-mr-border pt-4">
-            <CopyId value={record.batchId} label="Batch ID" />
-            <span className="text-xs text-mr-text-muted">
-              Expiry is reported by the realm at read time, using its own UTC clock.
-            </span>
-          </div>
-        </CardContent>
-      </Card>
+        </div>
 
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-5 px-5 py-6 sm:grid-cols-4 sm:px-7">
+          {[
+            ["Manufacturer", record.manufacturerName || record.manufacturerId || "—", false],
+            ["Lot number", record.lotNumber || "—", true],
+            ["Manufactured", formatCalendarDate(record.manufactureDate), true],
+            ["Expires", formatCalendarDate(record.expiryDate), true],
+          ].map(([label, value, mono]) => (
+            <div key={String(label)} className="min-w-0">
+              <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-mr-text-subtle">
+                {label}
+              </dt>
+              <dd
+                className={
+                  mono
+                    ? "mt-1 break-words font-mono text-[12.5px] text-mr-text"
+                    : "mt-1 break-words text-[13.5px] text-mr-text"
+                }
+              >
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+
+        <div className="grid gap-8 border-t border-mr-border px-5 py-6 sm:px-7 lg:grid-cols-[1.35fr_1fr]">
+          <div>
+            <p className="text-caption text-mr-text-subtle">Identity</p>
+            <div className="mt-2">
+              <DefinitionList
+                items={[
+                  { label: "Product", value: record.productName || "—" },
+                  { label: "Product ID", value: record.productId || "—", mono: true },
+                  { label: "Manufacturer", value: record.manufacturerName || "—" },
+                  { label: "Manufacturer ID", value: record.manufacturerId || "—", mono: true },
+                  {
+                    label: "Initial quantity",
+                    value: `${record.initialQuantity.toLocaleString("en-US")} units`,
+                  },
+                ]}
+              />
+            </div>
+          </div>
+
+          <div>
+            <p className="text-caption text-mr-text-subtle">Record source</p>
+            <div className="mt-2 space-y-3 rounded-lg bg-mr-canvas/60 p-4">
+              <CopyId value={record.batchId} label="Batch ID" />
+              <p className="text-[12px] leading-relaxed text-mr-text-muted">
+                Read from <span className="font-mono text-mr-text">GetBatchVerification</span>. Expiry
+                is reported by the realm at read time, using its own UTC clock.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Recall state */}
       {record.recalled ? (
-        <Card className="border-mr-danger/30">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-mr-danger">
-              <ShieldAlert aria-hidden className="size-5" />
-              Active recall {record.activeRecallId}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
+        <section
+          className="rounded-xl border border-mr-danger/25 bg-mr-danger-soft/40 px-5 py-5 sm:px-6"
+          aria-labelledby="active-recall"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-mr-surface text-mr-danger">
+                <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 id="active-recall" className="text-[15px] font-medium text-mr-text">
+                  Active recall
+                </h2>
+                <p className="mt-0.5 break-all font-mono text-[12px] text-mr-text-muted">
+                  {record.activeRecallId}
+                </p>
+              </div>
+            </div>
+            <SeverityStatusBadge severity={record.recallSeverity} />
+          </div>
+
+          <div className="mt-4">
             <DefinitionList
               items={[
-                {
-                  label: "Severity",
-                  value: <SeverityStatusBadge severity={record.recallSeverity} />,
-                },
                 { label: "Issued by", value: shortenAddress(record.recallIssuedBy), mono: true },
                 { label: "Issued at", value: formatTimestamp(record.recallIssuedAt) },
                 { label: "Reason", value: record.recallReason || "—" },
               ]}
             />
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       ) : (
-        <Card>
-          <CardContent className="flex items-start gap-3 text-sm">
-            <ShieldCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-mr-success" />
-            <div>
-              <p className="font-medium text-mr-text">No active recall for this batch.</p>
-              <p className="mt-1 text-mr-text-muted">
-                The realm reports no recall in the Active state. Cleared recalls remain in the
-                history below.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
+        <section className="flex items-start gap-3 rounded-xl border border-mr-border bg-mr-surface px-5 py-5 sm:px-6">
+          <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-mr-success-soft text-mr-success">
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-[14px] font-medium text-mr-text">No active recall for this batch.</p>
+            <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-mr-text-muted">
+              The realm reports no recall in the Active state. Cleared recalls, if any, remain in the
+              public history below.
+            </p>
+          </div>
+        </section>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <FlaskConical aria-hidden className="size-5 text-mr-text-muted" />
-            Public recall history ({record.recallHistory.length})
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <DataTable<RecallSummary>
-            columns={[
-              {
-                key: "recall",
-                header: "Recall",
-                render: (recall) => <span className="font-mono text-xs">{recall.recallId}</span>,
-              },
-              {
-                key: "severity",
-                header: "Severity",
-                render: (recall) => <SeverityStatusBadge severity={recall.severity} />,
-              },
-              {
-                key: "status",
-                header: "Status",
-                render: (recall) => <RecallStatusBadge status={recall.status} />,
-              },
-              {
-                key: "issued",
-                header: "Issued",
-                render: (recall) => <span className="whitespace-nowrap">{formatTimestamp(recall.issuedAt)}</span>,
-              },
-              {
-                key: "cleared",
-                header: "Cleared",
-                render: (recall) => <span className="whitespace-nowrap">{recall.clearedAt ? formatTimestamp(recall.clearedAt) : "—"}</span>,
-              },
-              { key: "reason", header: "Reason", render: (recall) => <span className="text-sm">{recall.reason}</span> },
-            ]}
-            data={record.recallHistory}
-            keyExtractor={(recall) => recall.recallId}
-            emptyTitle="No recall has ever been issued for this batch."
-          />
-        </CardContent>
-      </Card>
+      {/* History */}
+      <section aria-labelledby="recall-history">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <h2
+            id="recall-history"
+            className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.015em] text-mr-text"
+          >
+            <FlaskConical className="h-4 w-4 text-mr-text-subtle" aria-hidden="true" />
+            Recall history
+          </h2>
+          <span className="font-mono text-[12px] text-mr-text-subtle">
+            {record.recallHistory.length} record{record.recallHistory.length === 1 ? "" : "s"}
+          </span>
+        </div>
+        <DataTable<RecallSummary>
+          columns={[
+            {
+              key: "recall",
+              header: "Recall",
+              render: (recall) => <span className="font-mono text-[12px]">{recall.recallId}</span>,
+            },
+            {
+              key: "severity",
+              header: "Severity",
+              render: (recall) => <SeverityStatusBadge severity={recall.severity} />,
+            },
+            {
+              key: "status",
+              header: "Status",
+              render: (recall) => <RecallStatusBadge status={recall.status} />,
+            },
+            {
+              key: "issued",
+              header: "Issued",
+              render: (recall) => (
+                <span className="whitespace-nowrap">{formatTimestamp(recall.issuedAt)}</span>
+              ),
+            },
+            {
+              key: "cleared",
+              header: "Cleared",
+              render: (recall) => (
+                <span className="whitespace-nowrap">
+                  {recall.clearedAt ? formatTimestamp(recall.clearedAt) : "—"}
+                </span>
+              ),
+            },
+            {
+              key: "reason",
+              header: "Reason",
+              render: (recall) => <span className="text-[13px]">{recall.reason}</span>,
+            },
+          ]}
+          data={record.recallHistory}
+          keyExtractor={(recall) => recall.recallId}
+          emptyTitle="No recall has ever been issued for this batch."
+          emptyDescription="The realm returns an empty history for this batch."
+        />
+      </section>
 
-      {product ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Info aria-hidden className="size-5 text-mr-text-muted" />
-              Product record
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
+      {/* Supporting detail */}
+      <div className="grid gap-8 lg:grid-cols-2">
+        <section aria-labelledby="product-record">
+          <h2
+            id="product-record"
+            className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.015em] text-mr-text"
+          >
+            <Package className="h-4 w-4 text-mr-text-subtle" aria-hidden="true" />
+            Product record
+          </h2>
+          {product ? (
+            <div className="mt-3">
+              <DefinitionList
+                items={[
+                  { label: "Product code", value: product.code, mono: true },
+                  { label: "Description", value: product.description || "—" },
+                  { label: "Status", value: product.status },
+                  { label: "Registered at", value: formatTimestamp(product.registeredAt) },
+                ]}
+              />
+            </div>
+          ) : (
+            <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-dashed border-mr-border px-4 py-4">
+              <CircleSlash className="mt-0.5 h-4 w-4 flex-none text-mr-text-subtle" aria-hidden="true" />
+              <p className="text-[12.5px] leading-relaxed text-mr-text-muted">
+                The associated product record could not be read. The batch record above is still the
+                realm&apos;s answer for this batch ID.
+              </p>
+            </div>
+          )}
+        </section>
+
+        <section aria-labelledby="provenance">
+          <h2
+            id="provenance"
+            className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.015em] text-mr-text"
+          >
+            <Building2 className="h-4 w-4 text-mr-text-subtle" aria-hidden="true" />
+            Provenance
+          </h2>
+          <div className="mt-3">
             <DefinitionList
               items={[
-                { label: "Product code", value: product.code, mono: true },
-                { label: "Description", value: product.description || "—" },
-                { label: "Status", value: product.status },
-                { label: "Registered at", value: formatTimestamp(product.registeredAt) },
+                { label: "Batch ID", value: record.batchId, mono: true },
+                { label: "Registered at", value: batch ? formatTimestamp(batch.registeredAt) : "Unavailable" },
+                { label: "Registered by", value: batch ? shortenAddress(batch.registeredBy) : "Unavailable", mono: true },
+                { label: "Product ID", value: record.productId, mono: true },
+                { label: "Manufacturer ID", value: record.manufacturerId, mono: true },
               ]}
             />
-          </CardContent>
-        </Card>
-      ) : null}
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Hash aria-hidden className="size-5 text-mr-text-muted" />
-            Provenance
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <DefinitionList
-            items={[
-              { label: "Batch ID", value: record.batchId, mono: true },
-              { label: "Registered at", value: batch ? formatTimestamp(batch.registeredAt) : "Unavailable" },
-              { label: "Registered by", value: batch ? shortenAddress(batch.registeredBy) : "Unavailable", mono: true },
-              { label: "Product ID", value: record.productId, mono: true },
-              { label: "Manufacturer ID", value: record.manufacturerId, mono: true },
-            ]}
-          />
-          <div className="grid gap-3 text-xs sm:grid-cols-3">
-            <div className="rounded-md border border-mr-border bg-mr-surface p-3">
-              <p className="flex items-center gap-1 font-medium text-mr-text">
-                <Package aria-hidden className="size-3.5" /> Ledger fact
-              </p>
-              <p className="mt-1 text-mr-text-muted">Registered by a transaction and read back from the realm.</p>
-            </div>
-            <div className="rounded-md border border-mr-border bg-mr-surface p-3">
-              <p className="flex items-center gap-1 font-medium text-mr-text">
-                <Factory aria-hidden className="size-3.5" /> Manufacturer claim
-              </p>
-              <p className="mt-1 text-mr-text-muted">Names, lot, and dates are entered by the manufacturer, not verified by the realm.</p>
-            </div>
-            <div className="rounded-md border border-mr-border bg-mr-surface p-3">
-              <p className="flex items-center gap-1 font-medium text-mr-text">
-                <CalendarClock aria-hidden className="size-3.5" /> Physical world
-              </p>
-              <p className="mt-1 text-mr-text-muted">A matching record does not prove a physical package is genuine or unaltered.</p>
-            </div>
           </div>
-        </CardContent>
-      </Card>
+
+          <dl className="mt-4 divide-y divide-mr-border border-y border-mr-border">
+            {[
+              {
+                icon: Package,
+                label: "Ledger fact",
+                body: "Registered by a transaction and read back from the realm.",
+              },
+              {
+                icon: Factory,
+                label: "Manufacturer claim",
+                body: "Names, lot and dates are entered by the manufacturer; the realm does not verify them.",
+              },
+              {
+                icon: ShieldAlert,
+                label: "Outside the ledger",
+                body: "A matching record does not prove a physical package is genuine or unaltered.",
+              },
+            ].map((row) => {
+              const Icon = row.icon;
+              return (
+                <div key={row.label} className="flex items-start gap-3 py-3">
+                  <Icon className="mt-0.5 h-4 w-4 flex-none text-mr-text-subtle" aria-hidden="true" />
+                  <div>
+                    <dt className="text-[12.5px] font-medium text-mr-text">{row.label}</dt>
+                    <dd className="mt-0.5 text-[12px] leading-relaxed text-mr-text-muted">{row.body}</dd>
+                  </div>
+                </div>
+              );
+            })}
+          </dl>
+        </section>
+      </div>
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { WorkspaceTransfersScreen } from "@/features/workspace/WorkspaceTransfer
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Transfers · MedRelay",
+  title: "Transfers",
   description: "Incoming and outgoing custody transfers for your organization.",
 };
 

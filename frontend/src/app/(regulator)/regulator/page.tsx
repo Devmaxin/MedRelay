@@ -5,7 +5,7 @@ import { RegulatorOverviewScreen } from "@/features/regulator/RegulatorOverviewS
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Regulator overview · MedRelay",
+  title: "Regulator overview",
   description: "Organization status, derived recall coverage, and derived transfer oversight.",
 };
 

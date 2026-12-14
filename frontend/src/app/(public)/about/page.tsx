@@ -1,156 +1,265 @@
-import { Metadata } from "next";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { PageHeader } from "@/components/layout/PageHeader";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { ShieldCheck, AlertTriangle, Eye, Lock, Database, Users, Box, Truck, Building2, Pill, Info } from "lucide-react";
+import {
+  ArrowUpRight,
+  Building2,
+  Database,
+  Factory,
+  Hospital,
+  Lock,
+  Pill,
+  ShieldAlert,
+  ShieldCheck,
+  Truck,
+  Users,
+} from "lucide-react";
+import { getGnoConfig } from "@/lib/config/env";
 
 export const metadata: Metadata = {
-  title: "About MedRelay · MedRelay",
-  description: "Learn about MedRelay's transparency model, roles, and limitations.",
+  title: "About",
+  description:
+    "How MedRelay records pharmaceutical custody on Gno.land, which roles it serves, and what its public records can and cannot prove.",
+};
+
+const roles = [
+  {
+    icon: Factory,
+    name: "Manufacturer",
+    body: "Registers products and creates the batches that enter the supply chain.",
+    actions: "Products · Batches · Transfers",
+  },
+  {
+    icon: Truck,
+    name: "Distributor",
+    body: "Takes custody, forwards units, and answers recall obligations for what it holds.",
+    actions: "Accept · Forward · Report",
+  },
+  {
+    icon: Pill,
+    name: "Pharmacy",
+    body: "Receives units and reads the public record before dispensing.",
+    actions: "Verify · Accept · Acknowledge",
+  },
+  {
+    icon: Hospital,
+    name: "Hospital",
+    body: "Receives units at scale and checks batch history before administration.",
+    actions: "Verify · Accept · Acknowledge",
+  },
+  {
+    icon: ShieldCheck,
+    name: "Regulator",
+    body: "Binds organizations to wallets, approves them, issues recalls and reviews oversight.",
+    actions: "Register · Approve · Recall",
+  },
+];
+
+const publicReads = [
+  "Organization records: name, type, status and bound wallet",
+  "Product and batch records, including lot numbers, dates and quantities",
+  "Custody transfers: sender, recipient, quantity, status and timestamps",
+  "Recall records: reason, severity, state, issuer and clearance",
+  "Per-transfer and per-recall audit trails",
+];
+
+const limits = [
+  {
+    icon: ShieldAlert,
+    title: "No proof of physical authenticity",
+    body: "A ledger record shows what was registered for a batch ID. It is not proof that a physical package is genuine, unaltered or safe. Physical custody, storage conditions and tampering stay outside the ledger.",
+    tone: "danger" as const,
+  },
+  {
+    icon: Users,
+    title: "Recall data is self-reported",
+    body: "Quarantined, dispensed-before-recall, damaged and returned quantities are claims made by organizations. The realm stores them; it cannot verify the physical outcome they describe.",
+    tone: "warning" as const,
+  },
+  {
+    icon: Database,
+    title: "No global indexes",
+    body: "There is no global recall directory, transfer index or organization-to-batch index in the realm. Discovery needs an identifier or a bounded traversal, and the interface marks every partial list.",
+    tone: "info" as const,
+  },
+  {
+    icon: Lock,
+    title: "A wallet is not an identity",
+    body: "A wallet proves control of an address, not a person or a company. The realm binds one wallet to one organization permanently, with no rotation and no operator wallets.",
+    tone: "neutral" as const,
+  },
+];
+
+const toneStyles = {
+  danger: "bg-mr-danger-soft text-mr-danger",
+  warning: "bg-mr-warning-soft text-mr-warning",
+  info: "bg-mr-info-soft text-mr-info",
+  neutral: "bg-mr-surface-subtle text-mr-text-muted",
 };
 
 export default function AboutPage() {
+  const config = getGnoConfig();
+
   return (
-    <div className="mx-auto max-w-public-prose px-4 sm:px-6 py-8">
-      <PageHeader
-        title="About MedRelay"
-        description="A transparent ledger for pharmaceutical custody and recall coordination on Gno.land."
-      />
+    <div className="container-public-content py-12 sm:py-16">
+      <header className="max-w-3xl">
+        <h1 className="text-hero text-balance text-mr-text">
+          A public record for pharmaceutical custody.
+        </h1>
+        <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-mr-text-muted">
+          MedRelay records how medicine batches move between organizations, and coordinates
+          recalls when a batch is flagged. It runs on Gno.land, where the application logic is a
+          public realm and every write is permanent.
+        </p>
+        <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] text-mr-text-subtle">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-mr-success" aria-hidden="true" />
+            Chain <span className="font-mono text-mr-text-muted">{config.chainId}</span>
+          </span>
+          <span className="break-all font-mono text-mr-text-muted">{config.realmPath}</span>
+        </div>
+      </header>
 
-      <section className="mt-10 space-y-8">
-        <article className="prose prose-mr max-w-none">
-          <h2>What MedRelay is</h2>
+      <section className="mt-14 grid gap-10 border-t border-mr-border pt-10 lg:grid-cols-[0.85fr_1.4fr]" aria-labelledby="what">
+        <div>
+          <h2 id="what" className="text-h1 text-mr-text">
+            What it is
+          </h2>
+        </div>
+        <div className="max-w-[34rem] space-y-4 text-[14.5px] leading-relaxed text-mr-text-muted">
           <p>
-            MedRelay is a transparent supply-chain coordination ledger for pharmaceutical products.
-            It records the custody of medicine batches as they move between organizations —
-            manufacturers, distributors, pharmacies, and hospitals — and coordinates recall
-            actions when a batch is found to be defective.
+            A batch is a physical thing with a paper trail. MedRelay turns that trail into a
+            shared record: the manufacturer registers the batch, each custodian accepts it, and a
+            recall is visible to everyone at once instead of travelling through email.
           </p>
           <p>
-            The ledger runs on <strong>Gno.land</strong>, a blockchain platform where the application
-            logic (the &quot;realm&quot;) is written in Gno (a Go-like language) and executed on-chain.
-            All records are public, permanent, and tamper-evident.
+            The realm enforces who may write. The interface only shows actions the connected
+            wallet can actually sign, and reads are open to anyone with a browser — no account, no
+            wallet, no permission.
           </p>
+          <p className="text-mr-text">
+            All records are public and permanent. Never enter patient information, confidential
+            commercial data or personal data on this ledger.
+          </p>
+        </div>
+      </section>
 
-          <h2>Roles</h2>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5 mt-4">
-            {[
-              { label: "Manufacturer", desc: "Registers products and batches; initiates transfers", icon: <Box className="h-5 w-5" /> },
-              { label: "Distributor", desc: "Receives and forwards batches; manages inventory", icon: <Truck className="h-5 w-5" /> },
-              { label: "Pharmacy", desc: "Receives batches; dispenses to patients", icon: <Pill className="h-5 w-5" /> },
-              { label: "Hospital", desc: "Receives batches; administers to patients", icon: <Building2 className="h-5 w-5" /> },
-              { label: "Regulator", desc: "Approves organizations; issues and clears recalls", icon: <ShieldCheck className="h-5 w-5" /> },
-            ].map((role, i) => (
-              <div key={i} className="p-4 rounded-lg border bg-mr-surface border-mr-border">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="w-8 h-8 rounded-lg bg-mr-brand-soft flex items-center justify-center">
-                    {role.icon}
-                  </div>
-                  <h4 className="font-semibold">{role.label}</h4>
-                </div>
-                <p className="text-sm text-mr-text-muted">{role.desc}</p>
+      <section className="mt-14" aria-labelledby="roles">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 id="roles" className="text-h1 text-mr-text">
+            Five roles, one record
+          </h2>
+          <span className="text-[12px] text-mr-text-subtle">
+            Permissions are enforced by the realm, not the interface
+          </span>
+        </div>
+
+        <div className="mt-7 divide-y divide-mr-border border-y border-mr-border">
+          {roles.map((role) => {
+            const Icon = role.icon;
+            return (
+              <div key={role.name} className="grid gap-4 py-5 sm:grid-cols-[40px_160px_1fr_auto] sm:items-center sm:gap-6">
+                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-mr-surface-subtle text-mr-text-muted">
+                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                </span>
+                <h3 className="text-[14px] font-medium text-mr-text">{role.name}</h3>
+                <p className="max-w-[58ch] text-[13px] leading-relaxed text-mr-text-muted">{role.body}</p>
+                <span className="text-[12px] text-mr-text-subtle sm:text-right">{role.actions}</span>
               </div>
-            ))}
-          </div>
+            );
+          })}
+        </div>
+      </section>
 
-          <h2 className="mt-10">Transparency model</h2>
-          <p>
-            MedRelay is built on the principle that <strong>supply-chain data should be public</strong>.
-            The ledger exposes:
+      <section className="mt-14 grid gap-10 lg:grid-cols-[0.85fr_1.4fr]" aria-labelledby="public">
+        <div>
+          <h2 id="public" className="text-h1 text-mr-text">
+            What anyone can read
+          </h2>
+          <p className="mt-3 max-w-sm text-[14px] leading-relaxed text-mr-text-muted">
+            Public reads are the point of the system. A pharmacy, auditor or regulator should not
+            have to ask for access to check a batch.
           </p>
-          <ul className="list-disc list-inside space-y-2 mt-2">
-            <li>All organization records (name, type, status, wallet address)</li>
-            <li>All product and batch records (including lot numbers, dates, quantities)</li>
-            <li>All custody transfers (sender, recipient, quantity, status, timestamps)</li>
-            <li>All recall records (reason, severity, status, issuer, clearance)</li>
-            <li>Per-transfer and per-recall audit trails</li>
+        </div>
+        <ul className="max-w-[72ch] divide-y divide-mr-border border-y border-mr-border">
+          {publicReads.map((item) => (
+            <li key={item} className="flex gap-3 py-3.5 text-[13.5px] leading-relaxed text-mr-text-muted">
+              <span className="mt-2 h-1 w-1 flex-none rounded-full bg-mr-brand" aria-hidden="true" />
+              {item}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section id="transparency" className="mt-16 scroll-mt-24" aria-labelledby="limits">
+        <div className="max-w-2xl">
+          <h2 id="limits" className="text-h1 text-balance text-mr-text">
+            What this ledger cannot establish.
+          </h2>
+          <p className="mt-3 max-w-[34rem] text-[14.5px] leading-relaxed text-mr-text-muted">
+            A ledger is strong evidence of writes and weak evidence of the physical world. Both
+            facts belong in the product.
+          </p>
+        </div>
+
+        <div className="mt-9 grid gap-x-10 gap-y-8 sm:grid-cols-2">
+          {limits.map((limit) => {
+            const Icon = limit.icon;
+            return (
+              <div key={limit.title} className="border-t border-mr-border pt-5">
+                <span
+                  className={`inline-flex h-8 w-8 items-center justify-center rounded-full ${toneStyles[limit.tone]}`}
+                  aria-hidden="true"
+                >
+                  <Icon className="h-4 w-4" />
+                </span>
+                <h3 className="mt-3 text-[14px] font-medium text-mr-text">{limit.title}</h3>
+                <p className="mt-1.5 max-w-[52ch] text-[13px] leading-relaxed text-mr-text-muted">
+                  {limit.body}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="mt-14 grid gap-8 border-t border-mr-border pt-10 lg:grid-cols-2" aria-labelledby="context">
+        <div>
+          <h2 id="context" className="text-[18px] font-medium tracking-[-0.015em] text-mr-text">
+            Demonstration context
+          </h2>
+          <p className="mt-2 max-w-lg text-[13.5px] leading-relaxed text-mr-text-muted">
+            This is a demonstration deployment for the Gnome Tavern Hackathon. Organizations,
+            products, batches, transfers and recalls shown as examples are fictional. No real
+            pharmaceutical data, patient information or commercial secrets are present.
+          </p>
+        </div>
+
+        <div>
+          <h2 className="text-[18px] font-medium tracking-[-0.015em] text-mr-text">Keep reading</h2>
+          <ul className="mt-3 divide-y divide-mr-border border-y border-mr-border">
+            {[
+              { href: "/verify", label: "Verify a batch", icon: ShieldCheck },
+              { href: "/recalls", label: "Recall lookup", icon: ShieldAlert },
+              { href: "/how-it-works", label: "The nine-stage lifecycle", icon: Building2 },
+            ].map((link) => {
+              const Icon = link.icon;
+              return (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    className="flex items-center justify-between gap-3 py-3 text-[13.5px] font-medium text-mr-text transition-colors hover:text-mr-brand-text"
+                  >
+                    <span className="inline-flex items-center gap-2.5">
+                      <Icon className="h-4 w-4 text-mr-text-subtle" aria-hidden="true" />
+                      {link.label}
+                    </span>
+                    <ArrowUpRight className="h-4 w-4 text-mr-text-subtle" aria-hidden="true" />
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
-          <p className="mt-4">
-            <strong>All data is public and permanent.</strong> Do not enter patient information,
-            confidential commercial data, or personally identifiable information on this ledger.
-          </p>
-
-          <h2 className="mt-10">What the blockchain cannot establish</h2>
-          <div className="grid gap-4 md:grid-cols-2 mt-4">
-            <Card className="border-mr-danger/20 bg-mr-danger-soft">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <AlertTriangle className="h-5 w-5 text-mr-danger" />
-                  <span>No physical authenticity proof</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-mr-danger/90">
-                  A ledger record shows what was registered for a batch ID. It is <strong>not proof
-                  that a physical package is genuine, unaltered, or safe.</strong> The ledger only
-                  records digital claims; it cannot verify physical custody, storage conditions,
-                  or tampering.
-                </p>
-              </CardContent>
-            </Card>
-            <Card className="border-mr-warning/20 bg-mr-warning-soft">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <AlertTriangle className="h-5 w-5 text-mr-warning" />
-                  <span>Self-reported recall data</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-mr-warning/90">
-                  Recall response quantities (<strong>Quarantined, Dispensed before recall,
-                  Damaged, Returned</strong>) are self-reported by organizations. The realm stores
-                  them as claims only — it cannot verify physical quarantine, dispensing, damage,
-                  or returns.
-                </p>
-              </CardContent>
-            </Card>
-            <Card className="border-mr-info/20 bg-mr-info-soft">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Info className="h-5 w-5 text-mr-info" />
-                  <span>No global indexes</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-mr-info/90">
-                  There is no global recall directory, no global transfer index, and no pagination
-                  in the realm. Public discovery requires lookup by ID or bounded traversal
-                  with explicit coverage notices.
-                </p>
-              </CardContent>
-            </Card>
-            <Card className="border-mr-neutral/20 bg-mr-surface-subtle">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Lock className="h-5 w-5 text-mr-text-muted" />
-                  <span>Wallet ≠ identity</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-mr-text-muted">
-                  A wallet address proves control of an address, not a person&apos;s real-world
-                  identity. The realm binds one wallet to one organization permanently; there is
-                  no wallet rotation or operator wallets.
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-
-          <h2 className="mt-10">Hackathon demo context</h2>
-          <p>
-            This is a demonstration deployment for the Gnome Tavern Hackathon. All organizations,
-            products, batches, transfers, and recalls are <strong>fictional</strong>. No real
-            pharmaceutical data, patient information, or commercial secrets are present.
-          </p>
-
-          <h2 className="mt-10">Links</h2>
-          <ul className="list-disc list-inside space-y-2 mt-2">
-            <li><Link href="/verify" className="text-mr-brand hover:underline">Verify a batch</Link></li>
-            <li><Link href="/recalls" className="text-mr-brand hover:underline">Recall lookup</Link></li>
-            <li><Link href="/how-it-works" className="text-mr-brand hover:underline">How it works</Link></li>
-          </ul>
-        </article>
+        </div>
       </section>
     </div>
   );

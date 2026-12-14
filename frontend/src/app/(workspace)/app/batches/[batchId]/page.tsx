@@ -10,7 +10,7 @@ export const instant = false;
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { batchId } = await params;
   return {
-    title: `Batch ${batchId} · MedRelay`,
+    title: `Batch ${batchId}`,
     description: `Batch record, recall history, and your custody for ${batchId}.`,
   };
 }

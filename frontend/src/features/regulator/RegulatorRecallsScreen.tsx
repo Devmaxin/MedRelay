@@ -2,12 +2,12 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { AlertTriangle, Loader2, Plus, Search, SearchX } from "lucide-react";
+import { Loader2, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { DataTable } from "@/components/ui/Table";
 import { Tabs } from "@/components/ui/Tabs";
+import { PageHeader, SectionHeader } from "@/components/layout/PageHeader";
 import { LoadingPanel, Notice } from "@/features/shared/PageState";
 import { ReadFailure, NotFoundPanel } from "@/features/shared/ReadFailure";
 import { TraversalNotice } from "@/features/shared/TraversalNotice";
@@ -15,7 +15,13 @@ import { RecallStatusBadge, SeverityStatusBadge } from "@/features/shared/Status
 import { useRealm } from "@/features/shared/useRealm";
 import { useResource } from "@/features/shared/useResource";
 import { RecallFactsCard } from "@/features/recalls/RecallFactsCard";
-import { loadKnownRecalls, mapLimit, TRAVERSAL_CAPS, type KnownRecalls, type RecallWithBatch } from "@/lib/gno/derived";
+import {
+  loadKnownRecalls,
+  mapLimit,
+  TRAVERSAL_CAPS,
+  type KnownRecalls,
+  type RecallWithBatch,
+} from "@/lib/gno/derived";
 import type { MedRelayReader, ReadResult } from "@/lib/gno/adapter";
 import type { Batch, Organization, Recall } from "@/lib/types/medrelay";
 import { formatTimestamp } from "@/lib/utils/format";
@@ -80,7 +86,11 @@ export function RegulatorRecallsScreen() {
       .filter((entry) => {
         if (scope === "active" && entry.recall.status !== "Active") return false;
         if (scope === "cleared" && entry.recall.status !== "Cleared") return false;
-        if (query && !entry.recall.recallId.toLowerCase().includes(query) && !entry.recall.batchId.toLowerCase().includes(query)) {
+        if (
+          query &&
+          !entry.recall.recallId.toLowerCase().includes(query) &&
+          !entry.recall.batchId.toLowerCase().includes(query)
+        ) {
           return false;
         }
         return true;
@@ -112,39 +122,46 @@ export function RegulatorRecallsScreen() {
 
   if (resource.state.kind === "loading") return <LoadingPanel />;
   if (resource.state.kind === "error") {
-    return <ReadFailure result={{ status: "rpc_error", message: resource.state.message }} onRetry={resource.reload} />;
+    return (
+      <ReadFailure
+        result={{ status: "rpc_error", message: resource.state.message }}
+        onRetry={resource.reload}
+      />
+    );
   }
   if (!data) return null;
 
   const known = data.known;
-  const activeCount = known ? known.recalls.filter((entry) => entry.recall.status === "Active").length : 0;
+  const activeCount = known
+    ? known.recalls.filter((entry) => entry.recall.status === "Active").length
+    : 0;
+  const busy = lookup.kind === "loading";
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-h1 text-mr-text">Recalls</h1>
-          <p className="mt-1 text-body text-mr-text-muted">
-            Look up a recall directly, or review the derived list of known recalls.
-          </p>
-        </div>
-        <Link href="/regulator/recalls/new" className="inline-flex h-9 items-center gap-1.5 rounded-md bg-mr-brand-strong px-4 text-sm font-medium text-white hover:bg-mr-brand-hover">
-          <Plus aria-hidden className="size-4" /> Issue recall
-        </Link>
-      </div>
+    <div className="space-y-9">
+      <PageHeader
+        title="Recalls"
+        description="Look up a recall or batch directly, or review the derived list of known recalls. There is no global recall index."
+        actions={
+          <Link
+            href="/regulator/recalls/new"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-mr-text px-4 text-[13px] font-medium text-mr-text-inverse transition-opacity hover:opacity-90"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Issue recall
+          </Link>
+        }
+      />
 
       {data.organizations.status !== "ok" ? (
         <Notice tone="warning" title="Organization registry unavailable">
-          The derived known-recall list depends on the organization registry and could not be built. Direct recall and batch
-          lookup below still work.
+          The derived known-recall list depends on the organization registry and could not be built.
+          Direct recall and batch lookup below still work.
         </Notice>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Direct lookup</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <section aria-labelledby="lookup">
+        <SectionHeader title="Direct lookup" description="Read one recall or every recall for a batch." />
+        <div className="mt-4">
           <Tabs
             tabs={[
               { id: "recall", label: "By recall ID" },
@@ -154,8 +171,10 @@ export function RegulatorRecallsScreen() {
             onChange={(id) => setMode(id as "recall" | "batch")}
             variant="pills"
           />
-          {mode === "recall" ? (
-            <form onSubmit={runRecall} className="flex max-w-xl flex-col gap-3 sm:flex-row sm:items-end">
+        </div>
+        {mode === "recall" ? (
+          <form onSubmit={runRecall} className="mt-4 flex max-w-xl flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1">
               <Input
                 label="Recall ID"
                 value={recallQuery}
@@ -164,13 +183,19 @@ export function RegulatorRecallsScreen() {
                 autoComplete="off"
                 spellCheck={false}
               />
-              <Button type="submit" disabled={lookup.kind === "loading" || recallQuery.trim().length === 0}>
-                {lookup.kind === "loading" ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Search aria-hidden className="size-4" />}
-                Search
-              </Button>
-            </form>
-          ) : (
-            <form onSubmit={runBatch} className="flex max-w-xl flex-col gap-3 sm:flex-row sm:items-end">
+            </div>
+            <Button type="submit" disabled={busy || recallQuery.trim().length === 0}>
+              {busy ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Search className="h-4 w-4" aria-hidden="true" />
+              )}
+              Search
+            </Button>
+          </form>
+        ) : (
+          <form onSubmit={runBatch} className="mt-4 flex max-w-xl flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1">
               <Input
                 label="Batch ID"
                 value={batchQuery}
@@ -179,33 +204,38 @@ export function RegulatorRecallsScreen() {
                 autoComplete="off"
                 spellCheck={false}
               />
-              <Button type="submit" disabled={lookup.kind === "loading" || batchQuery.trim().length === 0}>
-                {lookup.kind === "loading" ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Search aria-hidden className="size-4" />}
-                Search
-              </Button>
-            </form>
-          )}
+            </div>
+            <Button type="submit" disabled={busy || batchQuery.trim().length === 0}>
+              {busy ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Search className="h-4 w-4" aria-hidden="true" />
+              )}
+              Search
+            </Button>
+          </form>
+        )}
 
-          {lookup.kind === "recall" ? <RecallLookupResult state={lookup} /> : null}
-          {lookup.kind === "batch" ? <BatchLookupResult state={lookup} /> : null}
-        </CardContent>
-      </Card>
+        {lookup.kind === "recall" ? (
+          <div className="mt-5">
+            <RecallLookupResult state={lookup} />
+          </div>
+        ) : null}
+        {lookup.kind === "batch" ? (
+          <div className="mt-5">
+            <BatchLookupResult state={lookup} />
+          </div>
+        ) : null}
+      </section>
 
-      <Card>
-        <CardHeader className="flex flex-wrap items-center justify-between gap-3">
-          <CardTitle className="flex items-center gap-2">
-            <AlertTriangle aria-hidden className="size-5 text-mr-text-muted" /> Known recalls (derived, partial)
-          </CardTitle>
-          <span className="text-sm text-mr-text-muted">{activeCount} active in the scanned set</span>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="text-sm text-mr-text-muted">
-            There is no global recall index. This list walks manufacturers, products, batches, and their recalls, and is
-            incomplete if a read fails or a cap is reached.
-          </p>
+      <section aria-labelledby="known" className="border-t border-mr-border pt-8">
+        <SectionHeader
+          title="Known recalls"
+          description={`Derived and partial · ${activeCount} active in the scanned set. This walks manufacturers, products, batches, and their recalls.`}
+        />
+        {known ? <TraversalNotice report={known.report} /> : null}
 
-          {known ? <TraversalNotice report={known.report} /> : null}
-
+        <div className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <Tabs
             tabs={[
               { id: "active", label: `Active (${activeCount})` },
@@ -216,15 +246,22 @@ export function RegulatorRecallsScreen() {
             onChange={(id) => setScope(id as Scope)}
             variant="pills"
           />
+          <div className="relative lg:w-72">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mr-text-subtle"
+              aria-hidden="true"
+            />
+            <Input
+              placeholder="Filter by recall or batch ID"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              aria-label="Filter known recalls"
+              className="pl-9"
+            />
+          </div>
+        </div>
 
-          <Input
-            placeholder="Filter by recall or batch ID"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            aria-label="Filter known recalls"
-            className="max-w-sm"
-          />
-
+        <div className="mt-4">
           {known ? (
             <DataTable<RecallWithBatch>
               columns={[
@@ -232,23 +269,58 @@ export function RegulatorRecallsScreen() {
                   key: "recall",
                   header: "Recall",
                   render: (entry) => (
-                    <Link href={`/regulator/recalls/${encodeURIComponent(entry.recall.recallId)}`} className="font-mono text-xs text-mr-brand hover:underline">
+                    <Link
+                      href={`/regulator/recalls/${encodeURIComponent(entry.recall.recallId)}`}
+                      className="font-mono text-[12px] text-mr-text underline-offset-4 hover:underline"
+                    >
                       {entry.recall.recallId}
                     </Link>
                   ),
                 },
-                { key: "batch", header: "Batch", render: (entry) => <span className="font-mono text-xs">{entry.recall.batchId}</span> },
-                { key: "severity", header: "Severity", render: (entry) => <SeverityStatusBadge severity={entry.recall.severity} /> },
-                { key: "status", header: "Status", render: (entry) => <RecallStatusBadge status={entry.recall.status} /> },
-                { key: "issued", header: "Issued", render: (entry) => <span className="whitespace-nowrap">{formatTimestamp(entry.recall.issuedAt)}</span> },
-                { key: "cleared", header: "Cleared", render: (entry) => <span className="whitespace-nowrap">{entry.recall.clearedAt ? formatTimestamp(entry.recall.clearedAt) : "—"}</span> },
+                {
+                  key: "batch",
+                  header: "Batch",
+                  render: (entry) => (
+                    <span className="font-mono text-[12px]">{entry.recall.batchId}</span>
+                  ),
+                },
+                {
+                  key: "severity",
+                  header: "Severity",
+                  render: (entry) => <SeverityStatusBadge severity={entry.recall.severity} />,
+                },
+                {
+                  key: "status",
+                  header: "Status",
+                  render: (entry) => <RecallStatusBadge status={entry.recall.status} />,
+                },
+                {
+                  key: "issued",
+                  header: "Issued",
+                  render: (entry) => (
+                    <span className="whitespace-nowrap">{formatTimestamp(entry.recall.issuedAt)}</span>
+                  ),
+                },
+                {
+                  key: "cleared",
+                  header: "Cleared",
+                  render: (entry) => (
+                    <span className="whitespace-nowrap">
+                      {entry.recall.clearedAt ? formatTimestamp(entry.recall.clearedAt) : "—"}
+                    </span>
+                  ),
+                },
                 {
                   key: "acks",
                   header: "Acks",
                   align: "right",
                   render: (entry) => {
                     const count = data.oversight[entry.recall.recallId];
-                    return count ? count.acks.toLocaleString("en-US") : <span className="text-mr-text-muted">Unavailable</span>;
+                    return count ? (
+                      count.acks.toLocaleString("en-US")
+                    ) : (
+                      <span className="text-mr-text-muted">Unavailable</span>
+                    );
                   },
                 },
                 {
@@ -257,14 +329,21 @@ export function RegulatorRecallsScreen() {
                   align: "right",
                   render: (entry) => {
                     const count = data.oversight[entry.recall.recallId];
-                    return count ? count.responses.toLocaleString("en-US") : <span className="text-mr-text-muted">Unavailable</span>;
+                    return count ? (
+                      count.responses.toLocaleString("en-US")
+                    ) : (
+                      <span className="text-mr-text-muted">Unavailable</span>
+                    );
                   },
                 },
                 {
                   key: "actions",
                   header: "Actions",
                   render: (entry) => (
-                    <Link href={`/regulator/recalls/${encodeURIComponent(entry.recall.recallId)}`} className="text-sm font-medium text-mr-brand hover:underline">
+                    <Link
+                      href={`/regulator/recalls/${encodeURIComponent(entry.recall.recallId)}`}
+                      className="text-[12.5px] font-medium text-mr-text transition-colors hover:text-mr-brand-text"
+                    >
                       View
                     </Link>
                   ),
@@ -272,19 +351,26 @@ export function RegulatorRecallsScreen() {
               ]}
               data={rows}
               keyExtractor={(entry) => entry.recall.recallId}
-              emptyTitle={known.recalls.length === 0 ? "No recalls found in the scanned batches." : "No recalls match this view."}
+              emptyTitle={
+                known.recalls.length === 0
+                  ? "No recalls found in the scanned batches."
+                  : "No recalls match this view."
+              }
               emptyDescription="Look up a recall or batch ID above. This list is a bounded walk, not a global index."
             />
           ) : (
-            <p className="text-sm text-mr-text-muted">The derived list could not be built because the organization registry is unavailable.</p>
+            <p className="text-[13px] text-mr-text-muted">
+              The derived list could not be built because the organization registry is unavailable.
+            </p>
           )}
+        </div>
 
-          <p className="text-xs text-mr-text-muted">
-            Acknowledgement and response counts are read per recall from the public oversight record. A count shown as
-            “Unavailable” was not read successfully; zero is a real count only when the read succeeded.
-          </p>
-        </CardContent>
-      </Card>
+        <p className="mt-4 border-t border-mr-border pt-4 text-[12px] leading-relaxed text-mr-text-subtle">
+          Acknowledgement and response counts are read per recall from the public oversight record. A
+          count shown as “Unavailable” was not read successfully; zero is a real count only when the
+          read succeeded.
+        </p>
+      </section>
     </div>
   );
 }
@@ -301,18 +387,19 @@ function RecallLookupResult({ state }: { state: Extract<RecallLookup, { kind: "r
   if (state.result.status !== "ok") return <ReadFailure result={state.result} />;
 
   return (
-    <div className="space-y-3">
-      <RecallFactsCard
-        recall={state.result.value}
-        batch={state.batch && state.batch.status === "ok" ? state.batch.value : null}
-      >
-        <div className="flex flex-wrap gap-3">
-          <Link href={`/regulator/recalls/${encodeURIComponent(state.result.value.recallId)}`} className="inline-flex h-8 items-center rounded-md border border-mr-border px-3 text-sm font-medium text-mr-text hover:bg-mr-surface-subtle">
-            Open oversight
-          </Link>
-        </div>
-      </RecallFactsCard>
-    </div>
+    <RecallFactsCard
+      recall={state.result.value}
+      batch={state.batch && state.batch.status === "ok" ? state.batch.value : null}
+    >
+      <div className="flex flex-wrap gap-3">
+        <Link
+          href={`/regulator/recalls/${encodeURIComponent(state.result.value.recallId)}`}
+          className="inline-flex h-8 items-center rounded-md border border-mr-border px-3 text-[12.5px] font-medium text-mr-text transition-colors hover:border-mr-border-strong hover:bg-mr-surface-subtle"
+        >
+          Open oversight
+        </Link>
+      </div>
+    </RecallFactsCard>
   );
 }
 
@@ -320,7 +407,7 @@ function BatchLookupResult({ state }: { state: Extract<RecallLookup, { kind: "ba
   const { recalls, active, batchId } = state;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {active.status === "ok" ? (
         <RecallFactsCard recall={active.value} />
       ) : active.status === "not_found" ? (
@@ -344,15 +431,40 @@ function BatchLookupResult({ state }: { state: Extract<RecallLookup, { kind: "ba
               key: "recall",
               header: "Recall",
               render: (recall) => (
-                <Link href={`/regulator/recalls/${encodeURIComponent(recall.recallId)}`} className="font-mono text-xs text-mr-brand hover:underline">
+                <Link
+                  href={`/regulator/recalls/${encodeURIComponent(recall.recallId)}`}
+                  className="font-mono text-[12px] text-mr-text underline-offset-4 hover:underline"
+                >
                   {recall.recallId}
                 </Link>
               ),
             },
-            { key: "severity", header: "Severity", render: (recall) => <SeverityStatusBadge severity={recall.severity} /> },
-            { key: "status", header: "Status", render: (recall) => <RecallStatusBadge status={recall.status} /> },
-            { key: "issued", header: "Issued", render: (recall) => <span className="whitespace-nowrap">{formatTimestamp(recall.issuedAt)}</span> },
-            { key: "cleared", header: "Cleared", render: (recall) => <span className="whitespace-nowrap">{recall.clearedAt ? formatTimestamp(recall.clearedAt) : "—"}</span> },
+            {
+              key: "severity",
+              header: "Severity",
+              render: (recall) => <SeverityStatusBadge severity={recall.severity} />,
+            },
+            {
+              key: "status",
+              header: "Status",
+              render: (recall) => <RecallStatusBadge status={recall.status} />,
+            },
+            {
+              key: "issued",
+              header: "Issued",
+              render: (recall) => (
+                <span className="whitespace-nowrap">{formatTimestamp(recall.issuedAt)}</span>
+              ),
+            },
+            {
+              key: "cleared",
+              header: "Cleared",
+              render: (recall) => (
+                <span className="whitespace-nowrap">
+                  {recall.clearedAt ? formatTimestamp(recall.clearedAt) : "—"}
+                </span>
+              ),
+            },
           ]}
           data={recalls.value}
           keyExtractor={(recall) => recall.recallId}

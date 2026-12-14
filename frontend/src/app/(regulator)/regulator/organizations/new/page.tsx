@@ -4,7 +4,7 @@ import { NewOrganizationScreen } from "@/features/regulator/NewOrganizationScree
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Register organization · Regulator · MedRelay",
+  title: "Register organization · Regulator",
   description: "Create an organization and bind its wallet address.",
 };
 

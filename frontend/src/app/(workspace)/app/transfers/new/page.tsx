@@ -8,7 +8,7 @@ interface PageProps {
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "New transfer · MedRelay",
+  title: "New transfer",
   description: "Reserve units and offer them to another active organization.",
 };
 

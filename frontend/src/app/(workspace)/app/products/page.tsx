@@ -4,7 +4,7 @@ import { ProductsScreen } from "@/features/workspace/ProductsScreen";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Products · MedRelay",
+  title: "Products",
   description: "Products registered by your organization.",
 };
 

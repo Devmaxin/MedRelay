@@ -10,7 +10,7 @@ export const instant = false;
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { recallId } = await params;
   return {
-    title: `Recall ${recallId} · MedRelay`,
+    title: `Recall ${recallId}`,
     description: `Recall facts, acknowledgement, and disposition response for ${recallId}.`,
   };
 }

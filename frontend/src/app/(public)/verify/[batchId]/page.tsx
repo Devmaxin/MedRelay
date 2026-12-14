@@ -14,7 +14,7 @@ export const instant = false;
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { batchId } = await params;
   return {
-    title: `Batch ${batchId} · MedRelay`,
+    title: `Batch ${batchId}`,
     description: `Public verification record for batch ${batchId}.`,
   };
 }
@@ -23,10 +23,14 @@ export default async function VerifyBatchPage({ params }: PageProps) {
   const { batchId } = await params;
 
   return (
-    <div>
+    <div className="container-public-content py-8 sm:py-12">
       <Breadcrumbs items={[{ label: "Verify", href: "/verify" }, { label: batchId }]} />
-      <div className="mt-6">
-        <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-mr-surface-subtle" />}>
+      <div className="mt-7">
+        <Suspense
+          fallback={
+            <div className="h-80 animate-pulse rounded-xl bg-mr-surface-subtle" aria-hidden="true" />
+          }
+        >
           <BatchVerificationScreen initialBatchId={batchId} />
         </Suspense>
       </div>
